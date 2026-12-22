@@ -2,6 +2,8 @@
 
 Fons Studio is a generator of algorithmic desktop wallpapers. Choose one of 13 models, a palette, a resolution and a seed, and save the result as a PNG of up to 8K UHD. The same parameters on the same machine always give the same image.
 
+Try it in your browser: <https://dissipative.github.io/fons/>
+
 ## Quick start
 
 You need Node.js 22 or newer and npm.

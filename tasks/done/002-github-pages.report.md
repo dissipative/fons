@@ -38,16 +38,18 @@ Local, on macOS with Node.js 24.24.0:
 Live (deploy, production, real device):
 
 - Commit `d940e5f`, first run on GitHub: the job `checks` passed with 27 tests. The job `publish` failed with 404, because Pages was off.
-- Pages on, second attempt: `publish` failed again. The rerun added a second artifact with the name `github-pages` to the same run, and `deploy-pages` accepts only one. Fix: the name of the artifact now contains the number of the attempt. `actionlint` passed. The fix did not run on GitHub yet.
+- Pages on, second attempt: `publish` failed again. The rerun added a second artifact with the name `github-pages` to the same run, and `deploy-pages` accepts only one. Fix: the name of the artifact now contains the number of the attempt. `actionlint` passed.
+- Commit `24f0e7b`: `checks` and `publish` passed. <https://dissipative.github.io/fons/> returns 200, and the page is identical to the local build.
+- The published page in Chrome 159 on macOS: 13 thumbnails, a correct link, no console errors. Export of 5120 × 2880 in a separate headless Chrome: Bathymetry 0.63–0.67 s, Clifford 1.25 s, Julia 0.60 s.
+- In the Chrome of the owner, controlled by an extension, exports of Bathymetry and Clifford took 2 to 15 seconds. Plain JavaScript in that tab was also slower, by a factor of 6 to 7. A process with the macOS background priority shows the same factor. The probable cause is that priority. It was not observed directly.
 
 Skipped: none.
 
 Needs a person:
 
-- Create the public repository `fons` and push `main`: open.
-- After the push, Settings → Pages → Source: GitHub Actions: open.
-- Run the failed publish job again: open.
-- Open the published page: open.
+- Create the public repository `fons` and push `main`: done.
+- After the push, Settings → Pages → Source: GitHub Actions: done.
+- Open the published page: done in Chrome. Safari and a phone: open.
 
 ## Review
 
