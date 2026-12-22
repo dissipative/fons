@@ -1,0 +1,11 @@
+{
+  "entries": ["assembly/kernel.ts"],
+  "options": {
+    "outFile": "src/kernel.wasm",
+    "optimizeLevel": 3,
+    "converge": true,
+    "noAssert": true,
+    "enable": ["simd"],
+    "runtime": "stub"
+  }
+}
