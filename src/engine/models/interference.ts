@@ -1,0 +1,84 @@
+import { sceneCenter } from "../frame.ts";
+import type { Point, Scene } from "../scene.ts";
+import type { DrawnModel } from "./model.ts";
+
+const { sin, cos, exp, hypot, PI } = Math;
+
+const ROWS = 110;
+const COLUMN_SPACING = 24.248;
+const ROW_SPACING = 11.55;
+
+interface Face {
+  corners: Point[];
+  light: number;
+  /** How much of the light this face gets. */
+  exposure: number;
+}
+
+function drawFace({ context, ink }: Scene, { corners, light, exposure }: Face) {
+  context.beginPath();
+  for (const [x, y] of corners) context.lineTo(x, y);
+  context.closePath();
+  context.fillStyle = ink(light, 0.023 + exposure * light);
+  context.fill();
+  context.strokeStyle = ink(0.5, 0.01, 0.65);
+  context.lineWidth = 0.45;
+  context.stroke();
+}
+
+/** The sum of three circular waves. */
+function waveHeight({ angleA, angleB }: Scene, x: number, y: number) {
+  const wave = (centerX: number, centerY: number, length: number) => {
+    const distance = hypot(x - centerX, (y - centerY) * 1.5);
+    return cos(distance / length) * exp(-distance / 530);
+  };
+  return (
+    0.49 * wave(540 + 130 * sin(angleA), 510, 39) +
+    0.38 * wave(1010, 310 + 100 * cos(angleB), 44) +
+    0.29 * wave(770, 760, 32)
+  );
+}
+
+/** Draws a column with six sides. Only two sides and the top are visible. */
+function drawColumn(scene: Scene, x: number, y: number) {
+  const wave = waveHeight(scene, x, y);
+  const fade = exp(-(((x - 720) / 770) ** 2 + ((y - 470) / 480) ** 2));
+  const height = (wave + 0.82) * 151 * fade;
+  const light = Math.max(0, Math.min(1, (wave + 0.54) * fade));
+  const top = Array.from({ length: 6 }, (_, corner): Point => {
+    const angle = (corner * PI) / 3;
+    return [x + 14 * sin(angle), y - height + 7.7 * cos(angle)];
+  });
+  const drawSide = (corner: number, exposure: number) => {
+    const [startX, startY] = top[corner];
+    const [endX, endY] = top[(corner + 1) % 6];
+    const corners: Point[] = [
+      [startX, startY],
+      [endX, endY],
+      [endX, endY + height + 1],
+      [startX, startY + height + 1],
+    ];
+    drawFace(scene, { corners, light, exposure });
+  };
+  drawSide(5, 0.37);
+  drawSide(0, 0.18);
+  drawFace(scene, { corners: top, light, exposure: 0.91 });
+}
+
+export const interference: DrawnModel = {
+  name: "Interference",
+  description: "Lattice interference",
+  hue: 179,
+
+  draw(scene) {
+    scene.context.globalCompositeOperation = "source-over";
+    const reach = Math.ceil(scene.visibleWidth / 49) + 1;
+    for (let row = 0; row < ROWS; row++) {
+      const rowShift = (row % 2) * (COLUMN_SPACING / 2);
+      for (let i = -reach; i < reach; i++) {
+        const x = sceneCenter.x + i * COLUMN_SPACING + rowShift;
+        drawColumn(scene, x, row * ROW_SPACING - 40);
+      }
+    }
+  },
+};

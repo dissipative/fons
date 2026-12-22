@@ -1,4 +1,4 @@
-// AssemblyScript source of src/kernel.wasm. Each f64x2 vector holds two values.
+// AssemblyScript source of src/engine/kernel.wasm. Each f64x2 vector holds two values.
 // Results are 16-bit cells that start at address 0. The caller reserves memory.
 
 const MAGIC: f64 = 6755399441055744; // 1.5 * 2^52: a sum with it rounds to an integer.
@@ -16,7 +16,7 @@ function mul(a: v128, b: v128): v128 {
   return f64x2.mul(a, b);
 }
 
-/** Taylor series after reduction to -PI/2..PI/2. `sine` in src/engine.js has the same steps. */
+/** Taylor series after reduction to -PI/2..PI/2. `sine` in src/engine/models/clifford.ts has the same steps. */
 function sin(x: v128): v128 {
   const m = add(mul(x, all(0.3183098861837907)), all(MAGIC));
   const n = sub(m, all(MAGIC));

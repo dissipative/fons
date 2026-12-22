@@ -6,15 +6,17 @@
   "license": "MIT",
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": "^22.18 || >=24"
   },
   "scripts": {
-    "start": "node src/server.js",
-    "build": "node src/build.js",
+    "dev": "vite",
+    "build": "vite build",
+    "prestart": "npm run build",
+    "start": "node src/server/main.ts",
     "test": "vitest run",
-    "format": "prettier --write src assembly",
-    "format:check": "prettier --check src assembly",
-    "lint": "eslint src assembly",
+    "format": "prettier --write src assembly index.html vite.config.ts",
+    "format:check": "prettier --check src assembly index.html vite.config.ts",
+    "lint": "eslint src assembly vite.config.ts",
     "typecheck": "tsc --noEmit",
     "test:coverage": "vitest run --coverage",
     "build:kernel": "asc"
@@ -28,9 +30,12 @@
     "@vitest/coverage-v8": "^5.1.2",
     "assemblyscript": "^0.28.21",
     "eslint": "^10.17.0",
+    "happy-dom": "^21.0.4",
+    "preact": "^11.3.0",
     "prettier": "^3.10.3",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.77.0",
+    "vite": "^8.4.5",
     "vitest": "^5.1.2"
   }
 }

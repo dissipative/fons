@@ -6,14 +6,14 @@ Try it in your browser: <https://dissipative.github.io/fons/>
 
 ## Quick start
 
-You need Node.js 22 or newer and npm.
+You need Node.js 22.18 or newer in version 22, or Node.js 24 or newer, and npm.
 
 ```sh
 npm ci
 npm start
 ```
 
-Open <http://127.0.0.1:8787/>. The browser draws the preview, and the server renders the final PNG in a separate process. `HOST` and `PORT` change the address.
+`npm start` builds the page and starts the server. Open <http://127.0.0.1:8787/>. The browser draws the preview, and the server renders the final PNG in a separate process. `HOST` and `PORT` change the address.
 
 ### One file, no server
 
@@ -54,40 +54,44 @@ Fons Studio is for personal use on your own machine. It has no authentication an
 - Lines can look slightly different between browsers and the server.
 - `gray` calculates the Gray–Scott reaction on a 420 × 250 grid and interpolates it.
 
-`bathymetry` and `clifford` run in WebAssembly with SIMD. The browser divides these two models and `julia` between up to six Web Workers. If WebAssembly SIMD is not available, the same models run in JavaScript, more slowly.
+`bathymetry` and `clifford` run in WebAssembly with SIMD. The browser divides these two models and `julia` between up to six Web Workers. If WebAssembly SIMD is not available, the same models run without it, more slowly.
 
 The models are adaptations of Form, a series of wallpapers that the author of this project first made by hand.
 
 ## Development
 
-The project is JavaScript with ES modules, plus one AssemblyScript file that compiles to WebAssembly. TypeScript only checks the types, from JSDoc comments.
+The project is TypeScript. Node.js runs the server files directly, Vite builds the page, and the interface consists of [Preact](https://preactjs.com/) components. One AssemblyScript file compiles to WebAssembly.
 
-| File | Purpose |
+| Folder or file | Purpose |
 | --- | --- |
-| `src/engine.js` | The models, palettes and parameter limits. The browser and the server share it |
+| `src/engine/` | Options, colors, the drawing space and the jobs. The browser and the server share it |
+| `src/engine/models/` | One file for each model |
+| `src/engine/kernel.wasm` | The compiled kernel. Do not edit it |
 | `assembly/kernel.ts` | The WebAssembly source of the two heaviest models |
-| `src/kernel.wasm` | The compiled kernel. Do not edit it |
-| `src/app.js`, `src/page.html` | The user interface |
-| `src/browser-worker.js` | Runs one part of a render, or draws the final image, in a Web Worker |
-| `src/build.js` | Puts the engine and the interface into one HTML page |
-| `src/server.js`, `src/worker.js` | The HTTP server and the render process |
+| `src/ui/components/`, `src/ui/hooks/` | The parts of the interface and its state |
+| `src/ui/rendering/` | Renders images in Web Workers, and saves the PNG |
+| `src/server/` | The HTTP server and the render process |
+| `vite.config.ts` | Puts the script, the styles and the kernel into one HTML page |
 
 ```sh
+npm run dev
 npm run format
 make check
 ```
 
+`npm run dev` shows each change of the interface immediately. In this mode, the browser renders the PNG.
+
 `make check` runs the format check, ESLint, the type check, and the tests with coverage. ESLint limits function complexity to 16. CI runs the same command on Node.js 24.
 
-After a change in `assembly/kernel.ts`, compile it and commit the new `src/kernel.wasm`. A test fails if the two files do not match.
+After a change in `assembly/kernel.ts`, compile it and commit the new `src/engine/kernel.wasm`. A test fails if the two files do not match.
 
 ```sh
 npm run build:kernel
 ```
 
-The JavaScript versions of the same formulas are in `src/engine.js`. Change both. The tests compare their pixels.
+`src/engine/models/bathymetry.ts` and `src/engine/models/clifford.ts` have the same formulas in TypeScript. Change both versions. The tests compare their pixels.
 
-To add a model, add an entry to `models` and a function with the same key to `renderers` in `src/engine.js`. The tests and the interface find it from there.
+To add a model, create a file in `src/engine/models/` and add it to the list in `src/engine/models/index.ts`. The tests and the interface find it from there.
 
 ### GitHub Pages
 

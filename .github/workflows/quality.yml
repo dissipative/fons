@@ -41,7 +41,9 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
-      # The build uses only Node.js, so it needs no npm ci.
+          cache: npm
+      # No install script runs in the job that can publish.
+      - run: npm ci --ignore-scripts
       - run: npm run build
       # A rerun adds its artifact to the same run, so each attempt needs its own name.
       - uses: actions/upload-pages-artifact@v5

@@ -1,0 +1,130 @@
+import { createColors, type Colors } from "./colors.ts";
+import { createFrame, sceneCenter, type Frame } from "./frame.ts";
+import type { Palette } from "./options.ts";
+
+interface PixelData {
+  data: Uint8ClampedArray;
+  width: number;
+  height: number;
+}
+
+type SharedContext = Pick<
+  CanvasRenderingContext2D,
+  | "arc"
+  | "beginPath"
+  | "closePath"
+  | "createRadialGradient"
+  | "ellipse"
+  | "fill"
+  | "fillRect"
+  | "fillStyle"
+  | "globalCompositeOperation"
+  | "lineCap"
+  | "lineTo"
+  | "lineWidth"
+  | "moveTo"
+  | "rotate"
+  | "scale"
+  | "setTransform"
+  | "stroke"
+  | "strokeStyle"
+  | "translate"
+>;
+
+/** The part of the canvas API that a page, a Web Worker and the server share. */
+export interface DrawingContext extends SharedContext {
+  createImageData(width: number, height: number): PixelData;
+  putImageData(pixels: PixelData, x: number, y: number): void;
+}
+
+export interface DrawingCanvas {
+  width: number;
+  height: number;
+  getContext(type: "2d"): DrawingContext | null;
+}
+
+export type Point = [x: number, y: number];
+
+export interface CurveStyle {
+  segments: number;
+  color: string;
+  lineWidth: number;
+  /** Fills the area inside the curve before the line. */
+  fill?: string;
+}
+
+export interface Scene extends Frame, Colors {
+  context: DrawingContext;
+  /** Draws a line through the points for `t` from 0 to 1. */
+  drawCurve(style: CurveStyle, pointAt: (t: number) => Point): void;
+}
+
+export interface SceneOptions {
+  palette: Palette;
+  seed: number;
+  hue: number;
+}
+
+export function createScene(
+  canvas: DrawingCanvas,
+  { palette, seed, hue }: SceneOptions,
+): Scene {
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("The canvas has no 2D context");
+  const { width, height } = canvas;
+  const frame = createFrame(seed, { width, height });
+  const colors = createColors(palette, hue + frame.shift * 42);
+  const scene: Scene = {
+    ...frame,
+    ...colors,
+    context,
+    drawCurve: (style, pointAt) => drawCurve(context, style, pointAt),
+  };
+  paintBackground(scene);
+  context.globalCompositeOperation =
+    palette === "light" ? "multiply" : "screen";
+  return scene;
+}
+
+function drawCurve(
+  context: DrawingContext,
+  { segments, color, lineWidth, fill }: CurveStyle,
+  pointAt: (t: number) => Point,
+) {
+  context.beginPath();
+  context.moveTo(...pointAt(0));
+  for (let i = 1; i <= segments; i++) context.lineTo(...pointAt(i / segments));
+  if (fill) {
+    context.fillStyle = fill;
+    context.fill();
+  }
+  context.lineWidth = lineWidth;
+  context.strokeStyle = color;
+  context.stroke();
+}
+
+/** Fills the image, and moves the context to scene units. */
+function paintBackground(scene: Scene) {
+  const { context, image, isPortrait, scale, ink } = scene;
+  const { visibleWidth, visibleHeight } = scene;
+  context.setTransform(1, 0, 0, 1, 0, 0);
+  context.fillStyle = ink(0.5, 0.014);
+  context.fillRect(0, 0, image.width, image.height);
+
+  context.translate(image.width / 2, image.height / 2);
+  if (isPortrait) context.rotate(Math.PI / 2);
+  context.scale(scale, scale);
+  context.translate(-sceneCenter.x, -sceneCenter.y);
+
+  const halo = context.createRadialGradient(705, 440, 10, 705, 440, 850);
+  halo.addColorStop(0, ink(0.28, 0.115));
+  halo.addColorStop(1, ink(0.68, 0.006));
+  context.fillStyle = halo;
+  // One more unit on each side hides the edge.
+  context.fillRect(
+    sceneCenter.x - 1 - visibleWidth / 2,
+    sceneCenter.y - 1 - visibleHeight / 2,
+    visibleWidth + 2,
+    visibleHeight + 2,
+  );
+}

@@ -1,0 +1,238 @@
+// @vitest-environment happy-dom
+import assert from "node:assert/strict";
+import { render } from "preact";
+import { act } from "preact/test-utils";
+import { afterEach, beforeEach, test, vi } from "vitest";
+import type { ModelId, RenderOptions } from "../engine/index.ts";
+import { App } from "./App.tsx";
+import { renderBitmap, renderPng } from "./rendering/render-image.ts";
+
+// The test DOM has no canvas and no Web Workers.
+vi.mock("./rendering/render-image.ts", () => ({
+  renderBitmap: vi.fn(async ({ width, height }: RenderOptions) => ({
+    width,
+    height,
+    close() {},
+  })),
+  renderPng: vi.fn(async () => new Blob(["png"])),
+}));
+vi.mock("./rendering/thumbnail.ts", () => ({
+  renderThumbnail: vi.fn(async (id: ModelId) => `data:image/jpeg,${id}`),
+}));
+
+const JULIA_LINK = "#id=julia&palette=mono&seed=7&w=1920&h=1080";
+
+let container: HTMLElement;
+
+async function openPage(link = "") {
+  history.replaceState(null, "", link || location.pathname);
+  await act(() => render(<App />, container));
+}
+
+function find<Type extends HTMLElement>(selector: string): Type {
+  const element = container.querySelector<Type>(selector);
+  assert.ok(element, `No element ${selector}`);
+  return element;
+}
+
+function button(text: string): HTMLButtonElement {
+  const found = [...container.querySelectorAll("button")].find(
+    (element) => element.textContent === text || element.title === text,
+  );
+  assert.ok(found, `No button ${text}`);
+  return found;
+}
+
+/** Runs the timers of the page, and then waits until its promises end. */
+function wait(milliseconds: number) {
+  return act(async () => {
+    await vi.advanceTimersByTimeAsync(milliseconds);
+    await new Promise(setImmediate);
+  });
+}
+
+async function click(text: string) {
+  await act(() => button(text).click());
+  await wait(0);
+}
+
+async function enter(selector: string, value: string) {
+  const field = find<HTMLInputElement | HTMLSelectElement>(selector);
+  await act(() => {
+    field.value = value;
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    field.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+}
+
+/** The test DOM sends this event after `replaceState`. A browser does not. */
+function ignoreFalseHashChange(event: Event) {
+  if (event instanceof HashChangeEvent) event.stopImmediatePropagation();
+}
+
+beforeEach(() => {
+  addEventListener("hashchange", ignoreFalseHashChange);
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  vi.clearAllMocks();
+  container = document.createElement("div");
+  document.body.append(container);
+});
+
+afterEach(() => {
+  removeEventListener("hashchange", ignoreFalseHashChange);
+  render(null, container);
+  container.remove();
+  document.querySelector("meta")?.remove();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+test("a link sets all fields", async () => {
+  await openPage(JULIA_LINK);
+  assert.equal(find("h1").textContent, "Julia");
+  assert.equal(find(".tag").textContent, "1920 × 1080");
+  assert.equal(find<HTMLSelectElement>("#algorithm").value, "julia");
+  assert.equal(find<HTMLSelectElement>("#resolution").value, "1920x1080");
+  assert.equal(find<HTMLInputElement>("#seed").value, "7");
+  assert.equal(button("Mono").getAttribute("aria-pressed"), "true");
+  assert.equal(button("Dark").getAttribute("aria-pressed"), "false");
+  assert.equal(button("Julia").getAttribute("aria-pressed"), "true");
+});
+
+test("a bad link gives the default settings", async () => {
+  await openPage("#id=unknown&palette=mono&seed=7&w=1920&h=1080");
+  assert.equal(location.hash, "#id=phase&palette=dark&seed=42&w=5120&h=2880");
+});
+
+test("a new link in the address bar changes the page", async () => {
+  await openPage();
+  history.replaceState(null, "", JULIA_LINK);
+  await act(() => void dispatchEvent(new Event("hashchange")));
+  assert.equal(find("h1").textContent, "Julia");
+});
+
+test("each control changes the link", async () => {
+  await openPage();
+  await click("Vogel");
+  await click("Light");
+  await enter("#seed", "123");
+  await enter("#resolution", "1320x2868");
+  assert.equal(location.hash, "#id=vogel&palette=light&seed=123&w=1320&h=2868");
+  await enter("#algorithm", "gray");
+  assert.match(location.hash, /^#id=gray&/);
+  await click("Random variant");
+  assert.match(location.hash, /&seed=\d+&/);
+  await click("Reset");
+  assert.equal(location.hash, "#id=phase&palette=dark&seed=42&w=5120&h=2880");
+});
+
+test("a custom size has two fields and a swap button", async () => {
+  await openPage(JULIA_LINK);
+  assert.equal(container.querySelector('[aria-label="Width"]'), null);
+  await enter("#resolution", "custom");
+  await enter('[aria-label="Width"]', "1000");
+  await click("Swap width and height");
+  assert.match(location.hash, /&w=1080&h=1000$/);
+});
+
+test("a number field keeps the typed text", async () => {
+  await openPage("#id=julia&palette=mono&seed=7&w=1080&h=1000");
+  const width = '[aria-label="Width"]';
+  await enter(width, "080");
+  assert.equal(find<HTMLInputElement>(width).value, "080");
+  await enter(width, "2080");
+  assert.match(location.hash, /&w=2080&h=1000$/);
+  await click("Swap width and height");
+  assert.equal(find<HTMLInputElement>(width).value, "1000");
+});
+
+test("a bad size keeps the last link and starts no render", async () => {
+  await openPage("#id=julia&palette=mono&seed=7&w=1000&h=1080");
+  await wait(100);
+  vi.mocked(renderBitmap).mockClear();
+  for (const width of ["100", ""]) {
+    await enter('[aria-label="Width"]', width);
+    await wait(100);
+    assert.equal(find(".tag").textContent, "Check the settings");
+    assert.match(find(".status").textContent, /^320–7680 px/);
+  }
+  assert.match(location.hash, /&w=1000&h=1080$/);
+  assert.equal(vi.mocked(renderBitmap).mock.calls.length, 0);
+
+  await click("Copy link");
+  assert.equal(find(".notice").textContent, "Check the settings");
+  await wait(4000);
+  assert.equal(find(".notice").hidden, true);
+});
+
+test("the preview is small, and a fast change starts one render", async () => {
+  await openPage(JULIA_LINK);
+  await enter("#seed", "1");
+  await enter("#seed", "12");
+  assert.equal(find(".status").textContent, "Rendering…");
+  await wait(100);
+  const { calls } = vi.mocked(renderBitmap).mock;
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0][0].seed, 12);
+  assert.deepEqual([calls[0][0].width, calls[0][0].height], [1700, 956]);
+  assert.equal(find(".status").hidden, true);
+});
+
+test("a failed preview shows a message", async () => {
+  vi.spyOn(console, "error").mockImplementationOnce(() => {});
+  vi.mocked(renderBitmap).mockRejectedValueOnce(new Error("no memory"));
+  await openPage(JULIA_LINK);
+  await wait(100);
+  assert.equal(find(".status").textContent, "Render failed");
+});
+
+test("the share button copies the full link", async () => {
+  const writeText = vi.fn(async () => {});
+  vi.stubGlobal("navigator", { clipboard: { writeText } });
+  await openPage(JULIA_LINK);
+  await click("Copy link");
+  assert.deepEqual(writeText.mock.calls, [[location.href]]);
+  assert.match(location.href, /^http.*#id=julia/);
+  assert.equal(find(".notice").textContent, "Link copied");
+});
+
+function catchDownloads() {
+  const names: string[] = [];
+  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+    this: HTMLAnchorElement,
+  ) {
+    names.push(this.download);
+  });
+  return names;
+}
+
+test("the browser renders the PNG in the published page", async () => {
+  const names = catchDownloads();
+  await openPage(JULIA_LINK);
+  await click("Download PNG");
+  assert.deepEqual(names, ["Fons-julia-mono-7-1920x1080.png"]);
+  assert.equal(vi.mocked(renderPng).mock.calls.length, 1);
+});
+
+test("the server renders the PNG in the page of the server", async () => {
+  const names = catchDownloads();
+  const mark = document.createElement("meta");
+  mark.name = "renderer";
+  mark.content = "server";
+  document.head.append(mark);
+  const fetchPng = vi.fn(async () => new Response("png"));
+  vi.stubGlobal("fetch", fetchPng);
+  await openPage(JULIA_LINK);
+  await click("Download PNG");
+  assert.deepEqual(fetchPng.mock.calls, [
+    ["/render?id=julia&palette=mono&seed=7&w=1920&h=1080"],
+  ]);
+  assert.equal(names.length, 1);
+  assert.equal(vi.mocked(renderPng).mock.calls.length, 0);
+
+  fetchPng.mockResolvedValueOnce(new Response("busy", { status: 429 }));
+  await click("Download PNG");
+  assert.equal(names.length, 1);
+  assert.equal(find(".notice").textContent, "Could not save the PNG. busy");
+  assert.equal(button("Download PNG").disabled, false);
+});

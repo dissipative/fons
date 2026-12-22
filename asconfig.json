@@ -1,7 +1,7 @@
 {
   "entries": ["assembly/kernel.ts"],
   "options": {
-    "outFile": "src/kernel.wasm",
+    "outFile": "src/engine/kernel.wasm",
     "optimizeLevel": 3,
     "converge": true,
     "noAssert": true,
