@@ -8,6 +8,7 @@ import {
   type JobRange,
   type RenderOptions,
 } from "../../engine/index.ts";
+import { readPixels } from "./pixels.ts";
 
 export type RenderRequest =
   | { task: "compute"; options: RenderOptions; job: JobRange }
@@ -18,7 +19,7 @@ export type RenderRequest =
       output: Output;
     };
 
-export type Output = "bitmap" | "png";
+export type Output = "pixels" | "png";
 
 async function fetchKernel() {
   const response = await fetch(kernelUrl);
@@ -36,8 +37,10 @@ async function answer(request: RenderRequest) {
   draw(canvas, options, { kernel, parts: request.parts });
   if (request.output === "png")
     return postMessage(await canvas.convertToBlob());
-  const bitmap = canvas.transferToImageBitmap();
-  postMessage(bitmap, { transfer: [bitmap] });
+  // An `ImageBitmap` can be a texture of this worker on the GPU. The preview was
+  // sometimes blank, because the page stops the worker before the GPU draws.
+  const pixels = readPixels(canvas);
+  postMessage(pixels, { transfer: [pixels.data.buffer] });
 }
 
 // An error in a promise does not reach `worker.onerror` on the page.

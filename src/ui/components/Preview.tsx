@@ -5,7 +5,8 @@ import {
   type ModelId,
   type RenderOptions,
 } from "../../engine/index.ts";
-import { renderBitmap } from "../rendering/render-image.ts";
+import { showPixels } from "../rendering/pixels.ts";
+import { renderPixels } from "../rendering/render-image.ts";
 import { Icon } from "./Icon.tsx";
 
 const PREVIEW_SIDE = 1700;
@@ -72,12 +73,10 @@ function usePreviewImage(options?: RenderOptions) {
 
     async function update(options: RenderOptions) {
       try {
-        const bitmap = await renderBitmap(fitPreview(options));
-        if (!isOutdated) {
-          showBitmap(canvas.current, bitmap);
-          setStatus(undefined);
-        }
-        bitmap.close();
+        const pixels = await renderPixels(fitPreview(options));
+        if (isOutdated) return;
+        if (canvas.current) showPixels(canvas.current, pixels);
+        setStatus(undefined);
       } catch (error) {
         console.error(error);
         if (!isOutdated) setStatus("Render failed");
@@ -102,11 +101,4 @@ function fitPreview(options: RenderOptions): RenderOptions {
     width: Math.round(width * scale),
     height: Math.round(height * scale),
   };
-}
-
-function showBitmap(canvas: HTMLCanvasElement | null, bitmap: ImageBitmap) {
-  if (!canvas) return;
-  canvas.width = bitmap.width;
-  canvas.height = bitmap.height;
-  canvas.getContext("2d")?.drawImage(bitmap, 0, 0);
 }
