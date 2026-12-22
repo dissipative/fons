@@ -4,6 +4,7 @@ import {
   type JobResult,
   type RenderOptions,
 } from "../../engine/index.ts";
+import { readPixels } from "./pixels.ts";
 import type { Output, RenderRequest } from "./render-worker.ts";
 import RenderWorker from "./render-worker.ts?worker&inline";
 
@@ -12,8 +13,8 @@ const MAX_THREADS = 6;
 /** A smaller image is ready before six workers can start. */
 const MIN_PARALLEL_PIXELS = 500_000;
 
-export function renderBitmap(options: RenderOptions): Promise<ImageBitmap> {
-  return renderImage(options, "bitmap", (canvas) => createImageBitmap(canvas));
+export function renderPixels(options: RenderOptions): Promise<ImageData> {
+  return renderImage(options, "pixels", readPixels);
 }
 
 export function renderPng(options: RenderOptions): Promise<Blob> {
@@ -24,7 +25,7 @@ export function renderPng(options: RenderOptions): Promise<Blob> {
 async function renderImage<Result>(
   options: RenderOptions,
   output: Output,
-  readCanvas: (canvas: HTMLCanvasElement) => Promise<Result>,
+  readCanvas: (canvas: HTMLCanvasElement) => Result | Promise<Result>,
 ): Promise<Result> {
   if (window.Worker && window.OffscreenCanvas) {
     try {

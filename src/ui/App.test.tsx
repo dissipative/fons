@@ -5,14 +5,13 @@ import { act } from "preact/test-utils";
 import { afterEach, beforeEach, test, vi } from "vitest";
 import type { ModelId, RenderOptions } from "../engine/index.ts";
 import { App } from "./App.tsx";
-import { renderBitmap, renderPng } from "./rendering/render-image.ts";
+import { renderPixels, renderPng } from "./rendering/render-image.ts";
 
 // The test DOM has no canvas and no Web Workers.
 vi.mock("./rendering/render-image.ts", () => ({
-  renderBitmap: vi.fn(async ({ width, height }: RenderOptions) => ({
+  renderPixels: vi.fn(async ({ width, height }: RenderOptions) => ({
     width,
     height,
-    close() {},
   })),
   renderPng: vi.fn(async () => new Blob(["png"])),
 }));
@@ -84,6 +83,7 @@ afterEach(() => {
   container.remove();
   document.querySelector("meta")?.remove();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 
@@ -149,7 +149,7 @@ test("a number field keeps the typed text", async () => {
 test("a bad size keeps the last link and starts no render", async () => {
   await openPage("#id=julia&palette=mono&seed=7&w=1000&h=1080");
   await wait(100);
-  vi.mocked(renderBitmap).mockClear();
+  vi.mocked(renderPixels).mockClear();
   for (const width of ["100", ""]) {
     await enter('[aria-label="Width"]', width);
     await wait(100);
@@ -157,7 +157,7 @@ test("a bad size keeps the last link and starts no render", async () => {
     assert.match(find(".status").textContent, /^320–7680 px/);
   }
   assert.match(location.hash, /&w=1000&h=1080$/);
-  assert.equal(vi.mocked(renderBitmap).mock.calls.length, 0);
+  assert.equal(vi.mocked(renderPixels).mock.calls.length, 0);
 
   await click("Copy link");
   assert.equal(find(".notice").textContent, "Check the settings");
@@ -171,16 +171,29 @@ test("the preview is small, and a fast change starts one render", async () => {
   await enter("#seed", "12");
   assert.equal(find(".status").textContent, "Rendering…");
   await wait(100);
-  const { calls } = vi.mocked(renderBitmap).mock;
+  const { calls } = vi.mocked(renderPixels).mock;
   assert.equal(calls.length, 1);
   assert.equal(calls[0][0].seed, 12);
   assert.deepEqual([calls[0][0].width, calls[0][0].height], [1700, 956]);
   assert.equal(find(".status").hidden, true);
 });
 
+test("the preview puts the finished image on its canvas", async () => {
+  const putImageData = vi.fn();
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+    putImageData,
+  } as unknown as null);
+  await openPage(JULIA_LINK);
+  await wait(100);
+  const image = { width: 1700, height: 956 };
+  const { width, height } = find<HTMLCanvasElement>(".stage canvas");
+  assert.deepEqual({ width, height }, image);
+  assert.deepEqual(putImageData.mock.calls, [[image, 0, 0]]);
+});
+
 test("a failed preview shows a message", async () => {
   vi.spyOn(console, "error").mockImplementationOnce(() => {});
-  vi.mocked(renderBitmap).mockRejectedValueOnce(new Error("no memory"));
+  vi.mocked(renderPixels).mockRejectedValueOnce(new Error("no memory"));
   await openPage(JULIA_LINK);
   await wait(100);
   assert.equal(find(".status").textContent, "Render failed");
