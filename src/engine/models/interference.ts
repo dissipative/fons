@@ -15,14 +15,15 @@ interface Face {
   exposure: number;
 }
 
-function drawFace({ context, ink }: Scene, { corners, light, exposure }: Face) {
+function drawFace(scene: Scene, { corners, light, exposure }: Face) {
+  const { context, lineWeight, ink } = scene;
   context.beginPath();
   for (const [x, y] of corners) context.lineTo(x, y);
   context.closePath();
   context.fillStyle = ink(light, 0.023 + exposure * light);
   context.fill();
   context.strokeStyle = ink(0.5, 0.01, 0.65);
-  context.lineWidth = 0.45;
+  context.lineWidth = 0.45 * lineWeight;
   context.stroke();
 }
 
@@ -69,12 +70,18 @@ export const interference: DrawnModel = {
   name: "Interference",
   description: "Lattice interference",
   hue: 179,
+  hasLines: true,
 
   draw(scene) {
-    scene.context.globalCompositeOperation = "source-over";
-    const reach = Math.ceil(scene.visibleWidth / 49) + 1;
-    for (let row = 0; row < ROWS; row++) {
-      const rowShift = (row % 2) * (COLUMN_SPACING / 2);
+    const { context, zoom, visibleWidth, visibleHeight } = scene;
+    context.globalCompositeOperation = "source-over";
+    // Two more columns on each side cover the edge of the image.
+    const reach = Math.ceil(visibleWidth / 2 / COLUMN_SPACING) + 2;
+    // A smaller image shows a larger part of the scene above and below.
+    const moreRows =
+      zoom < 1 ? Math.ceil((visibleHeight - 900) / 2 / ROW_SPACING) : 0;
+    for (let row = -moreRows; row < ROWS + moreRows; row++) {
+      const rowShift = Math.abs(row % 2) * (COLUMN_SPACING / 2);
       for (let i = -reach; i < reach; i++) {
         const x = sceneCenter.x + i * COLUMN_SPACING + rowShift;
         drawColumn(scene, x, row * ROW_SPACING - 40);

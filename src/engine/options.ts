@@ -1,5 +1,5 @@
 import type { ColorSettings } from "./colors.ts";
-import { ORIGINAL_SEED } from "./frame.ts";
+import { ORIGINAL_SEED, type ScaleSettings } from "./frame.ts";
 import { models, type ModelId } from "./models/index.ts";
 
 export const palettes = ["dark", "light", "color", "mono"] as const;
@@ -13,9 +13,17 @@ export const limits = {
   hue: { min: 0, max: 359 },
   hueRange: { min: 0, max: 360 },
   saturation: { min: 0, max: 100 },
+  zoom: { min: 50, max: 300 },
+  lineWeight: { min: 25, max: 400 },
 };
 
-export interface RenderOptions extends ColorSettings {
+/** The settings that change the look of a model. Each one is optional. */
+export interface Adjustments extends ColorSettings, ScaleSettings {}
+
+/** The other adjustments have a different normal value in each model. */
+export const normalScale = { zoom: 100, lineWeight: 100 };
+
+export interface RenderOptions extends Adjustments {
   id: ModelId;
   palette: Palette;
   seed: number;
@@ -24,7 +32,7 @@ export interface RenderOptions extends ColorSettings {
 }
 
 /** Options from a link, a request or a form, before the check. */
-export interface UncheckedOptions extends ColorSettings {
+export interface UncheckedOptions extends Adjustments {
   id: string;
   palette: string;
   seed: number;
@@ -61,14 +69,21 @@ function isValidSize(width: number, height: number) {
   );
 }
 
-/** Gives only the settings that are set. A bad value gives undefined. */
-function checkColors(settings: ColorSettings): ColorSettings | undefined {
-  const checked: ColorSettings = {};
-  for (const name of ["hue", "hueRange", "saturation"] as const) {
+/** Gives only the settings that change the image. A bad value gives undefined. */
+function checkAdjustments(settings: Adjustments): Adjustments | undefined {
+  const checked: Adjustments = {};
+  const normal: Adjustments = normalScale;
+  for (const name of [
+    "hue",
+    "hueRange",
+    "saturation",
+    "zoom",
+    "lineWeight",
+  ] as const) {
     const value = settings[name];
     if (value === undefined) continue;
     if (!isIntegerInRange(value, limits[name])) return undefined;
-    checked[name] = value;
+    if (value !== normal[name]) checked[name] = value;
   }
   return checked;
 }
@@ -81,6 +96,6 @@ export function checkOptions(
   if (!isModelId(id) || !isPalette(palette)) return undefined;
   if (!isIntegerInRange(seed, limits.seed)) return undefined;
   if (!isValidSize(width, height)) return undefined;
-  const colors = checkColors(options);
-  return colors && { id, palette, seed, width, height, ...colors };
+  const adjustments = checkAdjustments(options);
+  return adjustments && { id, palette, seed, width, height, ...adjustments };
 }

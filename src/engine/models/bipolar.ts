@@ -9,6 +9,7 @@ export const bipolar: DrawnModel = {
   name: "Bipolar",
   description: "Bipolar grid",
   hue: 188,
+  hasLines: true,
   darkBackground: {
     color: [4, 14, 16],
     glows: [
@@ -18,7 +19,7 @@ export const bipolar: DrawnModel = {
   },
 
   draw(scene) {
-    const { context, palette, ink, adjust } = scene;
+    const { context, palette, lineWeight, ink, adjust } = scene;
     const { angleA, shift } = differenceFromOriginal(scene);
     const isDark = palette === "dark";
     context.translate(715, 450);
@@ -32,7 +33,7 @@ export const bipolar: DrawnModel = {
       context.strokeStyle = isDark
         ? toCss(adjust([101, 239, 189]), isStrong ? 0.79 : 0.31)
         : ink(i / 280, 0.59, isStrong ? 0.82 : 0.36);
-      context.lineWidth = isStrong ? 1 : 0.48;
+      context.lineWidth = lineWeight * (isStrong ? 1 : 0.48);
       drawCircle(context, 0, focus / tan(t), focus / sin(t));
     }
 
@@ -44,7 +45,7 @@ export const bipolar: DrawnModel = {
       context.strokeStyle = isDark
         ? toCss(adjust([116, 188, 255]), isStrong ? 0.66 : 0.23)
         : ink(0.5 + abs(i) / 200, 0.6, isStrong ? 0.79 : 0.28);
-      context.lineWidth = isStrong ? 0.88 : 0.46;
+      context.lineWidth = lineWeight * (isStrong ? 0.88 : 0.46);
       drawCircle(context, focus / tanh(t), 0, abs(focus / sinh(t)));
     }
   },

@@ -52,6 +52,7 @@ export const canopy: DrawnModel = {
   name: "Canopy",
   description: "Branching",
   hue: 143,
+  hasLines: true,
 
   draw(scene) {
     const { context } = scene;

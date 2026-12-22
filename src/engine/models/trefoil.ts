@@ -35,6 +35,7 @@ export const trefoil: DrawnModel = {
   name: "Trefoil",
   description: "Trefoil knot",
   hue: 18,
+  hasLines: true,
   darkBackground: {
     color: [16, 11, 17],
     glows: [

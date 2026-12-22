@@ -11,8 +11,10 @@ import {
 import type { Scene } from "../scene.ts";
 import type { ParallelModel } from "./model.ts";
 
-/** The number is fixed, so the image does not depend on the threads. */
+/** The number of jobs does not change it, so all threads give the same image. */
 const ORBIT_PAIRS = 3;
+/** Limits the time of a render. Above a zoom of 200 percent, the noise grows. */
+const MAX_ORBIT_FACTOR = 4;
 /** The original image has 7 points for each pixel, and six orbits have 6. */
 const HITS_FACTOR = 7 / 6;
 const MAX_COUNT = 65535;
@@ -22,7 +24,7 @@ export const clifford: ParallelModel = {
   description: "Clifford attractor",
   hue: 207,
 
-  countUnits: () => ORBIT_PAIRS,
+  countUnits: countOrbitPairs,
   compute: countHits,
   merge: addHits,
   levelColor,
@@ -34,6 +36,12 @@ export const clifford: ParallelModel = {
     color: [6, 17, 22],
   },
 };
+
+/** A zoom moves a part of the points out of the image, so it needs more points. */
+function countOrbitPairs({ zoom }: Frame) {
+  const factor = Math.min(MAX_ORBIT_FACTOR, Math.max(1, zoom ** 2));
+  return Math.ceil(ORBIT_PAIRS * factor);
+}
 
 /** Counts how often the orbits hit each pixel. */
 function countHits(
@@ -91,7 +99,10 @@ function addHits(parts: JobResult[]): Levels {
   });
 }
 
-function levelColor(scene: Scene, hits: number): Rgb {
+function levelColor(scene: Scene, level: number): Rgb {
+  // The hits that the pixel gets from three pairs without a zoom.
+  const hits =
+    level * ((ORBIT_PAIRS * scene.zoom ** 2) / countOrbitPairs(scene));
   if (scene.palette !== "dark") {
     const brightness = 0.03 + 0.21 * Math.log1p(hits * 0.25);
     return brightnessColor(scene, toLevel(brightness));

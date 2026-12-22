@@ -1,12 +1,11 @@
+import { createColors, toCss, type Colors, type Rgb } from "./colors.ts";
 import {
-  createColors,
-  toCss,
-  type Colors,
-  type ColorSettings,
-  type Rgb,
-} from "./colors.ts";
-import { createFrame, sceneCenter, type Frame } from "./frame.ts";
-import type { Palette } from "./options.ts";
+  createFrame,
+  sceneCenter,
+  type Frame,
+  type ImageSize,
+} from "./frame.ts";
+import type { Palette, RenderOptions } from "./options.ts";
 
 interface PixelData {
   data: Uint8ClampedArray;
@@ -55,6 +54,7 @@ export type Point = [x: number, y: number];
 export interface CurveStyle {
   segments: number;
   color: string;
+  /** In scene units, for a line weight of 100 percent. */
   lineWidth: number;
   /** Fills the area inside the curve before the line. */
   fill?: string;
@@ -81,34 +81,39 @@ export interface Scene extends Frame, Colors {
   drawCurve(style: CurveStyle, pointAt: (t: number) => Point): void;
 }
 
-export interface SceneOptions {
-  palette: Palette;
-  seed: number;
+/** The options of a render without the size, because the canvas has it. */
+export type SceneOptions = Omit<RenderOptions, keyof ImageSize>;
+
+interface SceneModel {
   /** The main color of the model, in degrees. */
-  modelHue: number;
-  colorSettings: ColorSettings;
+  hue: number;
   /** Replaces the background of the dark palette. */
   darkBackground?: Background;
 }
 
 export function createScene(
   canvas: DrawingCanvas,
-  { palette, seed, modelHue, colorSettings, darkBackground }: SceneOptions,
+  options: SceneOptions,
+  model: SceneModel,
 ): Scene {
+  const { palette, seed } = options;
   const context = canvas.getContext("2d");
   if (!context) throw new Error("The canvas has no 2D context");
   const { width, height } = canvas;
-  const frame = createFrame(seed, { width, height });
+  const frame = createFrame(seed, { width, height }, options);
   const seedTurn = frame.shift * 42;
-  const colors = createColors(palette, modelHue, colorSettings, seedTurn);
+  const colors = createColors(palette, model.hue, options, seedTurn);
   const scene: Scene = {
     ...frame,
     ...colors,
     palette,
     context,
-    drawCurve: (style, pointAt) => drawCurve(context, style, pointAt),
+    drawCurve(style, pointAt) {
+      const lineWidth = style.lineWidth * frame.lineWeight;
+      drawCurve(context, { ...style, lineWidth }, pointAt);
+    },
   };
-  const background = palette === "dark" ? darkBackground : undefined;
+  const background = palette === "dark" ? model.darkBackground : undefined;
   paintBackground(scene, background);
   context.globalCompositeOperation =
     palette === "light" ? "multiply" : "screen";

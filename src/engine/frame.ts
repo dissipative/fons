@@ -17,6 +17,14 @@ export interface Variation {
   shift: number;
 }
 
+/** The choice of the user, in percent. Without a value, it is 100. */
+export interface ScaleSettings {
+  /** Makes the image larger or smaller around its center. */
+  zoom?: number;
+  /** The width of the lines. */
+  lineWeight?: number;
+}
+
 /** Size, scale and random values of one render. */
 export interface Frame extends Variation {
   /** The real size of the image. */
@@ -26,8 +34,11 @@ export interface Frame extends Variation {
   /** Size in pixels before the portrait turn, so the width is the long side. */
   width: number;
   height: number;
-  /** Pixels in one scene unit. */
+  /** Pixels in one scene unit. The zoom is a part of it. */
   scale: number;
+  /** Factors, normally 1. */
+  zoom: number;
+  lineWeight: number;
   /** The part of the scene that is visible, in scene units. */
   visibleWidth: number;
   visibleHeight: number;
@@ -57,19 +68,27 @@ function createVariation(random: Random): Variation {
   return { angleA, angleB, shift };
 }
 
-export function createFrame(seed: number, image: ImageSize): Frame {
+export function createFrame(
+  seed: number,
+  image: ImageSize,
+  settings: ScaleSettings = {},
+): Frame {
   const random = createRandom(seed);
   const variation = createVariation(random);
   const isPortrait = image.height > image.width;
   const width = isPortrait ? image.height : image.width;
   const height = isPortrait ? image.width : image.height;
-  const scale = Math.min(width / 1470, height / 900);
+  const zoom = (settings.zoom ?? 100) / 100;
+  const lineWeight = (settings.lineWeight ?? 100) / 100;
+  const scale = Math.min(width / 1470, height / 900) * zoom;
   return {
     image,
     isPortrait,
     width,
     height,
     scale,
+    zoom,
+    lineWeight,
     visibleWidth: width / scale,
     visibleHeight: height / scale,
     seed,

@@ -47,6 +47,11 @@ test("accepts only supported options", () => {
     { hue: NaN },
     { hueRange: 361 },
     { saturation: 101 },
+    { zoom: 49 },
+    { zoom: 301 },
+    { lineWeight: 24 },
+    { lineWeight: 401 },
+    { lineWeight: 100.5 },
   ]) {
     const options = { ...defaultOptions, ...changes };
     assert.equal(checkOptions(options), undefined, JSON.stringify(changes));
@@ -65,6 +70,20 @@ test("a query keeps its format, so old links open the same image", () => {
   assert.deepEqual(parseQuery(query), options);
   assert.equal(formatQuery(options), query);
   assert.equal(pngFileName(options), "Fons-julia-mono-0-1320x2868.png");
+});
+
+test("a query and a file name have the zoom and the line weight, except 100", () => {
+  const query = "id=hopf&palette=light&seed=7&w=1920&h=1080";
+  const changed = parseQuery(`${query}&zoom=300&weight=25`);
+  assert.ok(changed);
+  assert.deepEqual([changed.zoom, changed.lineWeight], [300, 25]);
+  assert.equal(formatQuery(changed), `${query}&zoom=300&weight=25`);
+  assert.equal(
+    pngFileName(changed),
+    "Fons-hopf-light-zoom300-weight25-7-1920x1080.png",
+  );
+  const normal = parseQuery(`${query}&zoom=100&weight=100`);
+  assert.deepEqual(normal, parseQuery(query));
 });
 
 test("a query and a file name have only the color settings that are set", () => {
@@ -104,6 +123,9 @@ test.each([
   "id=julia&palette=mono&seed=1&w=1320&h=2868&hue=360",
   "id=julia&palette=mono&seed=1&w=1320&h=2868&range=x",
   "id=julia&palette=mono&seed=1&w=1320&h=2868&saturation=-1",
+  "id=julia&palette=mono&seed=1&w=1320&h=2868&zoom=",
+  "id=julia&palette=mono&seed=1&w=1320&h=2868&zoom=301",
+  "id=julia&palette=mono&seed=1&w=1320&h=2868&weight=x",
 ])("rejects the query '%s'", (query) => {
   assert.equal(parseQuery(query), undefined);
 });

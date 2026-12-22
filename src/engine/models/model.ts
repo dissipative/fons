@@ -8,6 +8,8 @@ interface ModelInfo {
   description: string;
   /** The main color, in degrees. */
   hue: number;
+  /** The model consists of lines, so the line weight changes it. */
+  hasLines?: boolean;
   /** The background of the original image, for the dark palette. */
   darkBackground?: Background;
 }
@@ -20,7 +22,7 @@ export interface DrawnModel extends ModelInfo {
 /** Has a slow part that can run in parallel jobs. */
 export interface ParallelModel extends ModelInfo, LevelStyle {
   /** The number of units that the jobs share, for example rows. */
-  countUnits(height: number): number;
+  countUnits(frame: Frame): number;
   compute(frame: Frame, job: JobRange, kernel?: Kernel): JobResult;
   merge(parts: JobResult[]): Levels;
 }

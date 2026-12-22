@@ -103,12 +103,13 @@ export function bathymetry(
   scale: f64,
   a: f64,
   b: f64,
+  lineWidth: f64,
 ): void {
   const va = all(a);
   const vb = all(b);
   const step = all(0.002);
-  const slope = all((10500.0 / 430.0) * Math.max(0.29, 0.55 / scale));
-  const strength = all(Math.min(1, (scale * 0.29) / 0.55));
+  const slope = all((10500.0 / 430.0) * Math.max(lineWidth, 0.55 / scale));
+  const strength = all(Math.min(1, (scale * lineWidth) / 0.55));
   for (let j = from; j < to; j++) {
     const y = all(((<f64>j + 0.5 - <f64>h / 2) / scale - 0.16) / 430);
     const fadeY = mul(all(-0.28), mul(y, y));

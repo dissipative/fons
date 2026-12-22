@@ -15,7 +15,7 @@ export const julia: ParallelModel = {
   description: "Julia set",
   hue: 350,
 
-  countUnits: (height) => height,
+  countUnits: ({ height }) => height,
   compute: (frame, rows) => sampleLevels(frame, juliaLevels(frame), rows),
   merge: joinRows,
   levelColor,

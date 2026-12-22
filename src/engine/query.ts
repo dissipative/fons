@@ -1,16 +1,23 @@
-import type { ColorSettings } from "./colors.ts";
-import { checkOptions, type RenderOptions } from "./options.ts";
+import {
+  checkOptions,
+  type Adjustments,
+  type RenderOptions,
+} from "./options.ts";
 
-/** The names of the color settings in a link. */
-const colorNames: [name: string, setting: keyof ColorSettings][] = [
+/** The names of the adjustments in a link. */
+const adjustmentNames: [name: string, setting: keyof Adjustments][] = [
   ["hue", "hue"],
   ["range", "hueRange"],
   ["saturation", "saturation"],
+  ["zoom", "zoom"],
+  ["weight", "lineWeight"],
 ];
 
-/** The color settings that are set, with their names in a link. */
-function listColors(options: RenderOptions): [name: string, value: number][] {
-  return colorNames.flatMap(([name, setting]) => {
+/** The adjustments that are set, with their names in a link. */
+function listAdjustments(
+  options: RenderOptions,
+): [name: string, value: number][] {
+  return adjustmentNames.flatMap(([name, setting]) => {
     const value = options[setting];
     return value === undefined ? [] : [[name, value]];
   });
@@ -21,7 +28,7 @@ export function parseQuery(query: string): RenderOptions | undefined {
   const parameters = Object.fromEntries(new URLSearchParams(query));
   const text = (name: string) => parameters[name] ?? "";
   const number = (name: string) => (text(name) ? Number(text(name)) : NaN);
-  const colors = colorNames
+  const adjustments = adjustmentNames
     .filter(([name]) => name in parameters)
     .map(([name, setting]) => [setting, number(name)]);
   return checkOptions({
@@ -30,7 +37,7 @@ export function parseQuery(query: string): RenderOptions | undefined {
     seed: number("seed"),
     width: number("w"),
     height: number("h"),
-    ...Object.fromEntries(colors),
+    ...Object.fromEntries(adjustments),
   });
 }
 
@@ -43,15 +50,17 @@ export function formatQuery(options: RenderOptions): string {
     w: String(width),
     h: String(height),
   });
-  // Old links have no color settings, so a link has only the ones that are set.
-  for (const [name, value] of listColors(options))
+  // Old links have no adjustments, so a link has only the ones that are set.
+  for (const [name, value] of listAdjustments(options))
     query.set(name, String(value));
   return query.toString();
 }
 
 export function pngFileName(options: RenderOptions): string {
   const { id, palette, seed, width, height } = options;
-  const colors = listColors(options).map(([name, value]) => name + value);
-  const look = [id, palette, ...colors, seed].join("-");
+  const adjustments = listAdjustments(options).map(
+    ([name, value]) => name + value,
+  );
+  const look = [id, palette, ...adjustments, seed].join("-");
   return `Fons-${look}-${width}x${height}.png`;
 }

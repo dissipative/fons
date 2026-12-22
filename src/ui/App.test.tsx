@@ -153,10 +153,47 @@ test("a slider sets a color, and a button removes all color settings", async () 
   const { calls } = vi.mocked(renderPixels).mock;
   assert.equal(calls.at(-1)?.[0].hue, 220);
 
-  await click("Automatic colors");
+  await click("Reset adjustments");
   assert.equal(await linkOfPage(), DEFAULT_LINK);
   assert.equal(textOf("hue"), "Auto");
-  assert.equal(button("Automatic colors").disabled, true);
+  assert.equal(button("Reset adjustments").disabled, true);
+});
+
+test("the zoom and the line weight change the link, except the normal value", async () => {
+  await openPage();
+  const textOf = (name: string) => find(`output[for="${name}"]`).textContent;
+  assert.deepEqual(["zoom", "lineWeight"].map(textOf), ["100%", "100%"]);
+  await enter("#zoom", "150");
+  await enter("#lineWeight", "50");
+  await enter("#hue", "220");
+  assert.equal(
+    await linkOfPage(),
+    `${DEFAULT_LINK}&hue=220&zoom=150&weight=50`,
+  );
+  assert.deepEqual(["zoom", "lineWeight"].map(textOf), ["150%", "50%"]);
+
+  await enter("#zoom", "100");
+  assert.equal(await linkOfPage(), `${DEFAULT_LINK}&hue=220&weight=50`);
+  await enter("#zoom", "150");
+  await click("Reset adjustments");
+  assert.equal(await linkOfPage(), DEFAULT_LINK);
+  await enter("#zoom", "105");
+  assert.equal(button("Reset adjustments").disabled, false);
+  await enter("#zoom", "100");
+  assert.equal(button("Reset adjustments").disabled, true);
+});
+
+test("the line weight has no use for a model without lines", async () => {
+  await openPage(`${DEFAULT_LINK}&weight=50`);
+  assert.equal(find<HTMLInputElement>("#lineWeight").disabled, false);
+  await click("Julia");
+  assert.equal(find<HTMLInputElement>("#lineWeight").disabled, true);
+  assert.equal(find<HTMLInputElement>("#zoom").disabled, false);
+  await click("Mono");
+  assert.equal(find<HTMLInputElement>("#zoom").disabled, false);
+  await click("Phase");
+  assert.equal(find<HTMLInputElement>("#lineWeight").disabled, false);
+  assert.match(await linkOfPage(), /&weight=50$/);
 });
 
 test("the automatic sliders show the colors of the model and the palette", async () => {

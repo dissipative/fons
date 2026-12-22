@@ -9,6 +9,7 @@ export const hopf: DrawnModel = {
   name: "Hopf",
   description: "Hopf fibration",
   hue: 258,
+  hasLines: true,
 
   draw({ context, angleA, angleB, ink, drawCurve }) {
     context.translate(740, 450);

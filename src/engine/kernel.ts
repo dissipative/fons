@@ -12,6 +12,7 @@ export interface Kernel {
     scale: number,
     angleA: number,
     angleB: number,
+    lineWidth: number,
   ): void;
   /** Adds to the 16-bit results from address 0. */
   clifford(

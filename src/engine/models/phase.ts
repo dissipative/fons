@@ -16,6 +16,7 @@ export const phase: DrawnModel = {
   name: "Phase",
   description: "Wave interference",
   hue: 165,
+  hasLines: true,
   darkBackground: {
     color: [2, 13, 19],
     glows: [

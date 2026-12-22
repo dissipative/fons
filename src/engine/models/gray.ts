@@ -42,7 +42,7 @@ export const gray: ParallelModel = {
   description: "Reaction–diffusion",
   hue: 219,
 
-  countUnits: (height) => height,
+  countUnits: ({ height }) => height,
   // Each job runs the full reaction, and then calculates its own rows.
   compute: (frame, rows, kernel) =>
     sampleLevels(frame, grayLevels(growPattern(frame, kernel), frame), rows),
@@ -74,9 +74,11 @@ function levelColor(scene: Scene, level: number): Rgb {
   ]);
 }
 
-function grayLevels(cells: Float32Array, { visibleWidth }: Frame) {
+function grayLevels(cells: Float32Array, { visibleWidth, zoom }: Frame) {
   // An image that is narrower than 16:9 keeps the left margin of the original.
-  const left = Math.max(0, (GRID_WIDTH * CELL_SIZE - visibleWidth) / 2);
+  // The zoom does not move the pattern.
+  const normalWidth = visibleWidth * zoom;
+  const left = Math.max(0, (GRID_WIDTH * CELL_SIZE - normalWidth) / 2);
 
   function sampleRow(row: number, column: number, t: number) {
     const i = row * GRID_WIDTH + column;

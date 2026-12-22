@@ -10,6 +10,7 @@ export const accretion: DrawnModel = {
   name: "Accretion",
   description: "Spiral disk",
   hue: 26,
+  hasLines: true,
 
   draw({ context, random, angleA, shift, ink, drawCurve }) {
     context.translate(755, 450);

@@ -99,6 +99,29 @@ test.each<ModelId>(["bathymetry", "clifford"])(
   },
 );
 
+test("bathymetry: the kernel and TypeScript have the same line weight", () => {
+  for (const lineWeight of [25, 100, 400]) {
+    for (const zoom of [50, 300]) {
+      const id = "bathymetry";
+      const settings = { id, lineWeight, zoom } as const;
+      assertSameLevels({ ...defaultOptions, ...settings, ...sizes[0] });
+    }
+  }
+});
+
+test("clifford: a zoom gives more orbits, and the jobs do not change a pixel", () => {
+  const options: RenderOptions = {
+    ...defaultOptions,
+    id: "clifford",
+    zoom: 170,
+    ...sizes[0],
+  };
+  const jobs = splitIntoJobs(options, 4);
+  assert.equal(jobs.at(-1)?.to, 9);
+  const parts = jobs.map((job) => computeJob(options, job, kernel));
+  assert.ok(render(options, { parts }).equals(render(options, { kernel })));
+});
+
 test("gray: the kernel and TypeScript give the same levels", () => {
   assertSameLevels({ ...defaultOptions, id: "gray", seed: 7, ...sizes[0] });
 });

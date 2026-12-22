@@ -16,6 +16,8 @@ const { sin, cos, exp, floor, hypot } = Math;
 
 const CONTOURS_PER_UNIT = 21;
 const SLOPE_STEP = 0.002;
+/** In scene units. The line of a small image is wider and weaker. */
+const LINE_WIDTH = 0.29;
 
 // A level holds three values: bits 0 to 7 are the shade of the relief, bits 8
 // to 14 are the strength of the contour line, and bit 15 marks a major line.
@@ -28,8 +30,9 @@ export const bathymetry: ParallelModel = {
   name: "Bathymetry",
   description: "Relief contours",
   hue: 231,
+  hasLines: true,
 
-  countUnits: (height) => height,
+  countUnits: ({ height }) => height,
   compute: (frame, rows, kernel) =>
     kernel
       ? computeWithKernel(frame, rows, kernel)
@@ -60,20 +63,22 @@ function computeWithKernel(
   rows: JobRange,
   kernel: Kernel,
 ): Levels {
-  const { width, height, scale } = frame;
+  const { width, height, scale, lineWeight } = frame;
   const { angleA, angleB } = differenceFromOriginal(frame);
   const { from, to } = rows;
   const results = reserveResults(kernel, width * (to - from));
-  kernel.bathymetry(width, height, from, to, scale, angleA, angleB);
+  const lineWidth = LINE_WIDTH * lineWeight;
+  kernel.bathymetry(width, height, from, to, scale, angleA, angleB, lineWidth);
   return results.slice();
 }
 
 /** `bathymetry` in assembly/kernel.ts has the same formula. */
 function bathymetryLevels(frame: Frame) {
   const { angleA, angleB } = differenceFromOriginal(frame);
+  const width = LINE_WIDTH * frame.lineWeight;
   // In a small image the lines are wider and weaker, so the balance stays.
-  const lineStrength = Math.min(1, (frame.scale * 0.29) / 0.55);
-  const lineWidthFactor = (10500 / 430) * Math.max(0.29, 0.55 / frame.scale);
+  const lineStrength = Math.min(1, (frame.scale * width) / 0.55);
+  const lineWidthFactor = (10500 / 430) * Math.max(width, 0.55 / frame.scale);
 
   function relief(x: number, y: number) {
     const u =
