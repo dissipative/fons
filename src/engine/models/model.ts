@@ -1,13 +1,15 @@
 import type { Frame } from "../frame.ts";
 import type { Kernel } from "../kernel.ts";
-import type { JobResult, Levels, JobRange } from "../levels.ts";
-import type { Scene } from "../scene.ts";
+import type { JobResult, Levels, LevelStyle, JobRange } from "../levels.ts";
+import type { Background, Scene } from "../scene.ts";
 
 interface ModelInfo {
   name: string;
   description: string;
   /** The main color, in degrees. */
   hue: number;
+  /** The background of the original image, for the dark palette. */
+  darkBackground?: Background;
 }
 
 /** Draws the full image in one step. */
@@ -16,7 +18,7 @@ export interface DrawnModel extends ModelInfo {
 }
 
 /** Has a slow part that can run in parallel jobs. */
-export interface ParallelModel extends ModelInfo {
+export interface ParallelModel extends ModelInfo, LevelStyle {
   /** The number of units that the jobs share, for example rows. */
   countUnits(height: number): number;
   compute(frame: Frame, job: JobRange, kernel?: Kernel): JobResult;

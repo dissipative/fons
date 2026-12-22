@@ -47,12 +47,13 @@ export function draw(
   { kernel, parts = [] }: FinishedWork = {},
 ) {
   const model = models[id];
-  const scene = createScene(canvas, { palette, seed, hue: model.hue });
+  const { hue, darkBackground } = model;
+  const scene = createScene(canvas, { palette, seed, hue, darkBackground });
   if (!isParallel(model)) return model.draw(scene);
   const { width, height } = canvas;
   const options = { id, palette, seed, width, height };
   const results = parts.length
     ? parts
     : splitIntoJobs(options, 1).map((job) => computeJob(options, job, kernel));
-  paintLevels(scene, model.merge(results));
+  paintLevels(scene, model.merge(results), model);
 }

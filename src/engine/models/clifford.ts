@@ -1,15 +1,20 @@
-import type { Frame } from "../frame.ts";
+import type { Rgb } from "../colors.ts";
+import { differenceFromOriginal, type Frame } from "../frame.ts";
 import { reserveResults, type Kernel } from "../kernel.ts";
 import {
+  brightnessColor,
   toLevel,
   type JobRange,
   type JobResult,
   type Levels,
 } from "../levels.ts";
+import type { Scene } from "../scene.ts";
 import type { ParallelModel } from "./model.ts";
 
 /** The number is fixed, so the image does not depend on the threads. */
 const ORBIT_PAIRS = 3;
+/** The original image has 7 points for each pixel, and six orbits have 6. */
+const HITS_FACTOR = 7 / 6;
 const MAX_COUNT = 65535;
 
 export const clifford: ParallelModel = {
@@ -19,7 +24,15 @@ export const clifford: ParallelModel = {
 
   countUnits: () => ORBIT_PAIRS,
   compute: countHits,
-  merge: levelsFromHits,
+  merge: addHits,
+  levelColor,
+  darkLight: {
+    x: 650,
+    y: 460,
+    radiusX: 540,
+    radiusY: 410,
+    color: [6, 17, 22],
+  },
 };
 
 /** Counts how often the orbits hit each pixel. */
@@ -28,8 +41,9 @@ function countHits(
   orbitPairs: JobRange,
   kernel?: Kernel,
 ): JobResult {
-  const u = 1.4 + 0.025 * sine(frame.angleA);
-  const v = 1.6 + 0.03 * cosine(frame.angleB);
+  const { angleA, angleB } = differenceFromOriginal(frame);
+  const u = 1.4 + 0.025 * sine(angleA);
+  const v = 1.6 + 0.03 * sine(angleB);
   const { width, height, scale } = frame;
   const { from, to } = orbitPairs;
   if (kernel) {
@@ -60,20 +74,35 @@ function addOrbit(
     const nextX = sine(-u * y) + cosine(-u * x);
     y = sine(v * x) + 0.7 * cosine(v * y);
     x = nextX;
-    const column = Math.floor(width / 2 + (x * 224 - 115) * scale);
-    const row = Math.floor(height / 2 + (y * 224 + 5) * scale);
+    const column = Math.floor(width / 2 + (x * 241 - 110) * scale);
+    const row = Math.floor(height / 2 + (17 - y * 241) * scale);
     if (column < 0 || column >= width || row < 0 || row >= height) continue;
     const pixel = row * width + column;
     if (hits[pixel] < MAX_COUNT) hits[pixel]++;
   }
 }
 
-function levelsFromHits(parts: JobResult[]): Levels {
+/** A level is the number of hits of a pixel. */
+function addHits(parts: JobResult[]): Levels {
   return parts[0].map((_, pixel) => {
     let hits = 0;
     for (const part of parts) hits += part[pixel];
-    return toLevel(0.03 + 0.21 * Math.log1p(hits * 0.25));
+    return Math.min(MAX_COUNT, hits);
   });
+}
+
+function levelColor(scene: Scene, hits: number): Rgb {
+  if (scene.palette !== "dark") {
+    const brightness = 0.03 + 0.21 * Math.log1p(hits * 0.25);
+    return brightnessColor(scene, toLevel(brightness));
+  }
+  // The colors of the original image.
+  const density = Math.log1p(hits * HITS_FACTOR * 0.26);
+  return [
+    3 + 8 * density ** 2,
+    9 + 38 * density,
+    16 + 34 * density + 3 * density ** 2,
+  ];
 }
 
 /**

@@ -8,8 +8,17 @@ export interface ImageSize {
   height: number;
 }
 
+/** The random values that give each seed its own shape. */
+export interface Variation {
+  /** Two random angles, 0 to TAU. */
+  angleA: number;
+  angleB: number;
+  /** A random number, -0.5 to 0.5. */
+  shift: number;
+}
+
 /** Size, scale and random values of one render. */
-export interface Frame {
+export interface Frame extends Variation {
   /** The real size of the image. */
   image: ImageSize;
   /** A portrait image is a landscape image that is turned by 90 degrees. */
@@ -24,19 +33,33 @@ export interface Frame {
   visibleHeight: number;
   seed: number;
   random: Random;
-  /** Two random angles, 0 to TAU. */
-  angleA: number;
-  angleB: number;
-  /** A random number, -0.5 to 0.5. */
-  shift: number;
 }
 
-export function createFrame(seed: number, image: ImageSize): Frame {
-  const random = createRandom(seed);
+/** With this seed, the models that come from Form give the original images. */
+export const ORIGINAL_SEED = 42;
+
+const original = createVariation(createRandom(ORIGINAL_SEED));
+
+/** How far a frame is from the originals: with `ORIGINAL_SEED`, all values are 0. */
+export function differenceFromOriginal(variation: Variation): Variation {
+  return {
+    angleA: variation.angleA - original.angleA,
+    angleB: variation.angleB - original.angleB,
+    shift: variation.shift - original.shift,
+  };
+}
+
+function createVariation(random: Random): Variation {
   // The order of the random numbers is part of the output: a change alters each seed.
   const angleA = random() * TAU;
   const angleB = random() * TAU;
   const shift = random() - 0.5;
+  return { angleA, angleB, shift };
+}
+
+export function createFrame(seed: number, image: ImageSize): Frame {
+  const random = createRandom(seed);
+  const variation = createVariation(random);
   const isPortrait = image.height > image.width;
   const width = isPortrait ? image.height : image.width;
   const height = isPortrait ? image.width : image.height;
@@ -51,8 +74,6 @@ export function createFrame(seed: number, image: ImageSize): Frame {
     visibleHeight: height / scale,
     seed,
     random,
-    angleA,
-    angleB,
-    shift,
+    ...variation,
   };
 }

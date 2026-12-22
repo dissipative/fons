@@ -1,72 +1,136 @@
-import { sceneCenter } from "../frame.ts";
-import { paintLevels, sampleField, type Field } from "../levels.ts";
-import { TAU, type Random } from "../math.ts";
-import type { DrawnModel } from "./model.ts";
+import type { Rgb } from "../colors.ts";
+import {
+  differenceFromOriginal,
+  type Frame,
+  type Variation,
+} from "../frame.ts";
+import { growMemory, type Kernel } from "../kernel.ts";
+import { brightnessColor, joinRows, sampleLevels, toLevel } from "../levels.ts";
+import type { Scene } from "../scene.ts";
+import type { ParallelModel } from "./model.ts";
 
-const { sin, cos, sqrt, exp } = Math;
+const { sin, cos, exp, trunc, fround } = Math;
 
-const GRID_WIDTH = 420;
-const GRID_HEIGHT = 250;
+/** A multiple of 4, because the kernel calculates four cells at a time. */
+const GRID_WIDTH = 640;
+const GRID_HEIGHT = 360;
+const GRID_SIZE = GRID_WIDTH * GRID_HEIGHT;
 /** Scene units in one cell of the grid. */
-const CELL_SIZE = 3.4;
-const DROPS = 110;
-const STEPS = 1550;
-const FEED_RATE = 0.0367;
-/** Feed rate plus kill rate. */
-const REMOVAL_RATE = 0.0967;
+const CELL_SIZE = 2.5;
+const DROPS = 135;
+const GOLDEN_ANGLE = 2.39996323;
+const STEPS = 2400;
 
-export const gray: DrawnModel = {
+// The rates of the reaction, as 32-bit numbers.
+const SPREAD_U = fround(0.16);
+const SPREAD_V = fround(0.08);
+const FEED_RATE = fround(0.0367);
+/** Feed rate plus kill rate. */
+const REMOVAL_RATE = fround(0.0967);
+
+// A level holds two values: bits 0 to 8 are the amount of the second substance,
+// and bits 9 to 15 are the shade of the slope.
+/** Steps for an amount of 1. The largest amount is about 0.41. */
+const AMOUNT_STEPS = 1200;
+const MAX_AMOUNT = 511;
+/** Steps for a shade of 1. The largest shade is about 1.7. */
+const SHADE_STEPS = 70;
+const MAX_SHADE = 127;
+
+export const gray: ParallelModel = {
   name: "Gray–Scott",
   description: "Reaction–diffusion",
   hue: 219,
 
-  draw(scene) {
-    const field = grayField(growPattern(scene.random));
-    const rows = { from: 0, to: scene.height };
-    paintLevels(scene, sampleField(scene, field, rows));
+  countUnits: (height) => height,
+  // Each job runs the full reaction, and then calculates its own rows.
+  compute: (frame, rows, kernel) =>
+    sampleLevels(frame, grayLevels(growPattern(frame, kernel), frame), rows),
+  merge: joinRows,
+  levelColor,
+  darkLight: {
+    x: 600,
+    y: 430,
+    radiusX: 590,
+    radiusY: 380,
+    color: [7, 12, 27],
   },
 };
 
-function grayField(cells: Float32Array): Field {
-  /** Bilinear interpolation between four cells. */
-  function sample(x: number, y: number) {
-    const column = Math.trunc(x);
-    const row = Math.trunc(y);
+function levelColor(scene: Scene, level: number): Rgb {
+  const amount = (level & MAX_AMOUNT) / AMOUNT_STEPS;
+  const shade = (level >> 9) / SHADE_STEPS;
+  if (scene.palette !== "dark") {
+    const edge = exp(-(((amount - 0.15) * 35) ** 2));
+    const brightness = 0.02 + 1.45 * amount + 0.325 * shade + 0.25 * edge;
+    return brightnessColor(scene, toLevel(brightness));
+  }
+  // The colors of the original image.
+  const edge = exp(-(((amount - 0.145) * 45) ** 2));
+  return [
+    6 + 95 * amount + 68 * shade + 42 * edge,
+    9 + 269 * amount + 105 * shade + 50 * edge,
+    21 + 457 * amount + 83 * shade + 58 * edge,
+  ];
+}
+
+function grayLevels(cells: Float32Array, { visibleWidth }: Frame) {
+  // An image that is narrower than 16:9 keeps the left margin of the original.
+  const left = Math.max(0, (GRID_WIDTH * CELL_SIZE - visibleWidth) / 2);
+
+  function sampleRow(row: number, column: number, t: number) {
     const i = row * GRID_WIDTH + column;
-    const below = i + GRID_WIDTH;
-    const a = x - column;
-    const b = y - row;
-    return (
-      (1 - b) * ((1 - a) * cells[i] + a * cells[i + 1]) +
-      b * ((1 - a) * cells[below] + a * cells[below + 1])
+    return cubic(cells[i - 1], cells[i], cells[i + 1], cells[i + 2], t);
+  }
+
+  function sample(x: number, y: number) {
+    const column = trunc(x);
+    const row = trunc(y);
+    const t = x - column;
+    return cubic(
+      sampleRow(row - 1, column, t),
+      sampleRow(row, column, t),
+      sampleRow(row + 1, column, t),
+      sampleRow(row + 2, column, t),
+      y - row,
     );
   }
 
-  return (sceneX, sceneY) => {
-    const x = (sceneX - sceneCenter.x) / CELL_SIZE + GRID_WIDTH / 2;
-    const y = (sceneY - sceneCenter.y) / CELL_SIZE + GRID_HEIGHT / 2;
+  return (sceneX: number, sceneY: number) => {
+    const x = (sceneX - left) / CELL_SIZE;
+    const y = sceneY / CELL_SIZE;
     const isInside =
-      x >= 0 && y >= 0 && x < GRID_WIDTH - 2 && y < GRID_HEIGHT - 2;
-    if (!isInside) return 0.02;
-    const value = sample(x, y);
-    const slope = sample(x + 0.25, y + 0.25) - value;
+      x >= 1 && y >= 1 && x < GRID_WIDTH - 3 && y < GRID_HEIGHT - 3;
+    if (!isInside) return 0;
+    const amount = sample(x, y);
+    // Here the shade is also 0. This saves time in the empty area.
+    if (amount < 1e-6) return 0;
+    const slope = sample(x + 0.21, y + 0.21) - amount;
     return (
-      0.02 +
-      1.45 * value +
-      Math.max(0, 9 * slope) +
-      0.25 * exp(-(((value - 0.15) * 35) ** 2))
+      pack(amount, AMOUNT_STEPS, MAX_AMOUNT) +
+      (MAX_AMOUNT + 1) * pack(33 * slope, SHADE_STEPS, MAX_SHADE)
     );
   };
 }
 
+function pack(value: number, steps: number, max: number) {
+  return Math.min(max, Math.max(0, Math.round(value * steps)));
+}
+
+/** A smooth curve through four points. `t` goes from 0 at `b` to 1 at `c`. */
+function cubic(a: number, b: number, c: number, d: number, t: number) {
+  const curve = 2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a);
+  return b + 0.5 * t * (c - a + t * curve);
+}
+
 /** Runs the reaction, and gives the amount of the second substance. */
-function growPattern(random: Random): Float32Array {
-  const size = GRID_WIDTH * GRID_HEIGHT;
-  let u = new Float32Array(size).fill(1);
-  let v = new Float32Array(size);
+function growPattern(frame: Frame, kernel?: Kernel): Float32Array {
+  let u = new Float32Array(GRID_SIZE).fill(1);
+  let v = new Float32Array(GRID_SIZE);
+  addDrops(u, v, differenceFromOriginal(frame));
+  if (kernel) return reactWithKernel(u, v, kernel);
   let nextU = u.slice();
   let nextV = v.slice();
-  for (let drop = 0; drop < DROPS; drop++) addDrop(u, v, random);
   for (let step = 0; step < STEPS; step++) {
     react(u, v, nextU, nextV);
     [u, nextU] = [nextU, u];
@@ -75,22 +139,43 @@ function growPattern(random: Random): Float32Array {
   return v;
 }
 
-function addDrop(u: Float32Array, v: Float32Array, random: Random) {
-  const angle = random() * TAU;
-  const r = sqrt(random());
-  const centerX = Math.floor(186 + 121 * r * cos(angle));
-  const centerY = Math.floor(125 + 65 * r * sin(angle));
-  for (let dy = -5; dy <= 5; dy++) {
-    for (let dx = -5; dx <= 5; dx++) {
-      if (dx * dx + dy * dy >= 25) continue;
-      const i = (centerY + dy) * GRID_WIDTH + centerX + dx;
-      u[i] = 0.5;
-      v[i] = 0.29;
+function reactWithKernel(u: Float32Array, v: Float32Array, kernel: Kernel) {
+  growMemory(kernel.memory, 4 * u.byteLength);
+  const grids = new Float32Array(kernel.memory.buffer, 0, 4 * GRID_SIZE);
+  for (const [i, grid] of [u, v, u, v].entries())
+    grids.set(grid, i * GRID_SIZE);
+  const address = kernel.react(GRID_WIDTH, GRID_HEIGHT, STEPS);
+  const start = address / Float32Array.BYTES_PER_ELEMENT;
+  return grids.slice(start, start + GRID_SIZE);
+}
+
+/** Puts the drops on a spiral, as in the original image. */
+function addDrops(
+  u: Float32Array,
+  v: Float32Array,
+  { angleA, angleB, shift }: Variation,
+) {
+  for (let drop = 0; drop < DROPS; drop++) {
+    const angle = drop * (GOLDEN_ANGLE + 0.05 * shift) + angleA;
+    const r = (drop / DROPS) ** (0.68 + 0.15 * sin(angleB));
+    const centerX = trunc(256 + 190 * r * cos(angle));
+    const centerY = trunc(178 + 110 * r * sin(angle));
+    for (let dy = -5; dy <= 5; dy++) {
+      for (let dx = -5; dx <= 5; dx++) {
+        if (dx * dx + dy * dy >= 24) continue;
+        const i = (centerY + dy) * GRID_WIDTH + centerX + dx;
+        u[i] = 0.5;
+        v[i] = 0.29;
+      }
     }
   }
 }
 
-/** Calculates one step of the Gray–Scott equations. The edge does not change. */
+/**
+ * Calculates one step of the Gray–Scott equations. The edge does not change.
+ * `react` in assembly/kernel.ts has the same order of operations. `fround`
+ * after each one gives the same bits as its 32-bit numbers.
+ */
 function react(
   u: Float32Array,
   v: Float32Array,
@@ -99,14 +184,21 @@ function react(
 ) {
   const w = GRID_WIDTH;
   for (let row = 1; row < GRID_HEIGHT - 1; row++) {
-    for (let i = row * w + 1; i < (row + 1) * w - 1; i++) {
+    for (let i = row * w + 1; i < (row + 1) * w - 3; i++) {
       const a = u[i];
       const b = v[i];
-      const reaction = a * b * b;
-      const spreadA = u[i - 1] + u[i + 1] + u[i - w] + u[i + w] - 4 * a;
-      const spreadB = v[i - 1] + v[i + 1] + v[i - w] + v[i + w] - 4 * b;
-      nextU[i] = a + 0.16 * spreadA - reaction + FEED_RATE * (1 - a);
-      nextV[i] = b + 0.08 * spreadB + reaction - REMOVAL_RATE * b;
+      const reaction = fround(fround(a * b) * b);
+      const feed = fround(FEED_RATE * fround(1 - a));
+      const removal = fround(REMOVAL_RATE * b);
+      // Four neighbors minus four times the center.
+      let sumU = fround(u[i - 1] + u[i + 1]);
+      sumU = fround(fround(sumU + u[i - w]) + u[i + w]);
+      const spreadU = fround(SPREAD_U * fround(sumU - fround(4 * a)));
+      let sumV = fround(v[i - 1] + v[i + 1]);
+      sumV = fround(fround(sumV + v[i - w]) + v[i + w]);
+      const spreadV = fround(SPREAD_V * fround(sumV - fround(4 * b)));
+      nextU[i] = fround(fround(a + spreadU) - reaction) + feed;
+      nextV[i] = fround(fround(b + spreadV) + reaction) - removal;
     }
   }
 }

@@ -7,6 +7,7 @@ import { createCanvas } from "@napi-rs/canvas";
 import { test } from "vitest";
 import {
   computeJob,
+  defaultOptions,
   draw,
   loadKernel,
   modelIds,
@@ -18,7 +19,7 @@ import {
 
 const bytes = readFileSync(new URL("./kernel.wasm", import.meta.url));
 const kernel = loadKernel(bytes);
-const parallelIds: ModelId[] = ["clifford", "bathymetry", "julia"];
+const parallelIds: ModelId[] = ["clifford", "bathymetry", "julia", "gray"];
 const sizes = [
   { width: 481, height: 271 },
   { width: 320, height: 700 },
@@ -76,16 +77,52 @@ test("a model without jobs gives a clear error", () => {
   );
 });
 
-test.each(parallelIds)(
-  "%s: the kernel and the number of jobs do not change a pixel",
+function assertSameLevels(options: RenderOptions) {
+  const [job] = splitIntoJobs(options, 1);
+  const levels = computeJob(options, job);
+  assert.ok(new Set(levels).size > 100, "The levels are different");
+  assert.deepEqual(computeJob(options, job, kernel), levels);
+}
+
+test.each<ModelId>(["bathymetry", "clifford"])(
+  "%s: the kernel and TypeScript give the same levels",
   (id) => {
     for (const size of sizes) {
       for (const seed of [0, 42, 999999]) {
+        assertSameLevels({ ...defaultOptions, id, seed, ...size });
+      }
+    }
+  },
+);
+
+test("gray: the kernel and TypeScript give the same levels", () => {
+  assertSameLevels({ ...defaultOptions, id: "gray", seed: 7, ...sizes[0] });
+});
+
+test("gray: the pattern has a left margin on a MacBook screen", () => {
+  const size = { width: 768, height: 496 };
+  const options: RenderOptions = { ...defaultOptions, id: "gray", ...size };
+  const [job] = splitIntoJobs(options, 1);
+  const levels = computeJob(options, job, kernel);
+  for (let row = 0; row < size.height; row++) {
+    assert.equal(levels[row * size.width + 10], 0, `row ${row}`);
+  }
+});
+
+test.each(parallelIds)(
+  "%s: the kernel and the number of jobs do not change a pixel",
+  (id) => {
+    // `gray` runs its slow reaction again in each job, so it has fewer cases.
+    const isSlow = id === "gray";
+    const engines = isSlow ? [kernel] : [kernel, undefined];
+    const seeds = isSlow ? [7] : [0, 42, 999999];
+    const threadCounts = isSlow ? [1, 3] : [1, 2, 6];
+    for (const size of sizes) {
+      for (const seed of seeds) {
         const options: RenderOptions = { id, palette: "color", seed, ...size };
-        const expected = render(options);
-        assert.ok(expected.equals(render(options, { kernel })), "kernel");
-        for (const threads of [2, 6]) {
-          for (const engine of [kernel, undefined]) {
+        const expected = render(options, { kernel });
+        for (const engine of engines) {
+          for (const threads of threadCounts) {
             const parts = splitIntoJobs(options, threads).map((job) =>
               computeJob(options, job, engine),
             );

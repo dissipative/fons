@@ -1,3 +1,4 @@
+import { ORIGINAL_SEED } from "./frame.ts";
 import { models, type ModelId } from "./models/index.ts";
 
 export const palettes = ["dark", "light", "color", "mono"] as const;
@@ -30,7 +31,7 @@ export interface UncheckedOptions {
 export const defaultOptions: RenderOptions = {
   id: "phase",
   palette: "dark",
-  seed: 42,
+  seed: ORIGINAL_SEED,
   width: 5120,
   height: 2880,
 };

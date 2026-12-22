@@ -52,11 +52,11 @@ Fons Studio is for personal use on your own machine. It has no authentication an
 - A change of resolution keeps the composition. The density of small details can change.
 - A portrait image turns the composition by 90 degrees.
 - Lines can look slightly different between browsers and the server.
-- `gray` calculates the Gray–Scott reaction on a 420 × 250 grid and interpolates it.
+- `gray` calculates the Gray–Scott reaction on a 640 × 360 grid and interpolates it.
 
-`bathymetry` and `clifford` run in WebAssembly with SIMD. The browser divides these two models and `julia` between up to six Web Workers. If WebAssembly SIMD is not available, the same models run without it, more slowly.
+`bathymetry`, `clifford` and the reaction of `gray` run in WebAssembly with SIMD. The browser divides these three models and `julia` between up to six Web Workers. If WebAssembly SIMD is not available, the same models run without it, more slowly.
 
-The models are adaptations of Form, a series of wallpapers that the author of this project first made by hand.
+The models are adaptations of Form, a series of wallpapers that the author of this project first made by hand. With the default palette `dark` and the default seed 42, eight models give the original images, without their film grain: `phase`, `trefoil`, `bathymetry`, `clifford`, `julia`, `bipolar`, `vogel` and `gray`. In this palette, other seeds change the shape and keep the colors.
 
 ## Development
 
@@ -66,8 +66,9 @@ The project is TypeScript. Node.js runs the server files directly, Vite builds t
 | --- | --- |
 | `src/engine/` | Options, colors, the drawing space and the jobs. The browser and the server share it |
 | `src/engine/models/` | One file for each model |
+| `src/engine/originals/` | Small copies of the original images, for a test |
 | `src/engine/kernel.wasm` | The compiled kernel. Do not edit it |
-| `assembly/kernel.ts` | The WebAssembly source of the two heaviest models |
+| `assembly/kernel.ts` | The WebAssembly source of the slowest calculations |
 | `src/ui/components/`, `src/ui/hooks/` | The parts of the interface and its state |
 | `src/ui/rendering/` | Renders images in Web Workers, and saves the PNG |
 | `src/server/` | The HTTP server and the render process |
@@ -89,7 +90,7 @@ After a change in `assembly/kernel.ts`, compile it and commit the new `src/engin
 npm run build:kernel
 ```
 
-`src/engine/models/bathymetry.ts` and `src/engine/models/clifford.ts` have the same formulas in TypeScript. Change both versions. The tests compare their pixels.
+`bathymetry.ts`, `clifford.ts` and `gray.ts` in `src/engine/models/` have the same formulas in TypeScript. Change both versions. The tests compare their results.
 
 To add a model, create a file in `src/engine/models/` and add it to the list in `src/engine/models/index.ts`. The tests and the interface find it from there.
 

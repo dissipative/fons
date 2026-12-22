@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createCanvas } from "@napi-rs/canvas";
 import { test } from "vitest";
 import {
@@ -6,6 +7,7 @@ import {
   defaultOptions,
   draw,
   formatQuery,
+  loadKernel,
   modelIds,
   palettes,
   parseQuery,
@@ -13,13 +15,17 @@ import {
   type RenderOptions,
 } from "./index.ts";
 
+const kernel = loadKernel(
+  readFileSync(new URL("./kernel.wasm", import.meta.url)),
+);
+
 function render(
   changes: Partial<RenderOptions>,
   width: number,
   height: number,
 ) {
   const canvas = createCanvas(width, height);
-  draw(canvas, { ...defaultOptions, ...changes });
+  draw(canvas, { ...defaultOptions, ...changes }, { kernel });
   return canvas.getContext("2d").getImageData(0, 0, width, height).data;
 }
 
@@ -69,28 +75,53 @@ test.each([
   assert.equal(parseQuery(query), undefined);
 });
 
-test.each(modelIds)("%s draws an image with contrast", (id) => {
-  const pixels = render({ id }, 480, 270);
-  let brightest = 0;
-  let darkest = 255;
-  for (let i = 0; i < pixels.length; i += 4) {
-    const brightness = (pixels[i] + pixels[i + 1] + pixels[i + 2]) / 3;
-    brightest = Math.max(brightest, brightness);
-    darkest = Math.min(darkest, brightness);
+test.each(modelIds)("%s draws an image with contrast in each palette", (id) => {
+  for (const palette of palettes) {
+    const pixels = render({ id, palette }, 480, 270);
+    let brightest = 0;
+    let darkest = 255;
+    for (let i = 0; i < pixels.length; i += 4) {
+      const brightness = (pixels[i] + pixels[i + 1] + pixels[i + 2]) / 3;
+      brightest = Math.max(brightest, brightness);
+      darkest = Math.min(darkest, brightness);
+    }
+    assert.ok(brightest - darkest > 30, palette);
   }
-  assert.ok(brightest - darkest > 30);
 });
 
-test("mono has no color, and a seed always gives the same image", () => {
-  const mono = (seed: number) => render({ seed, palette: "mono" }, 400, 700);
-  const image = mono(12);
+test.each(modelIds)("%s has no color in mono", (id) => {
+  const image = render({ id, palette: "mono" }, 400, 700);
   for (let i = 0; i < image.length; i += 4) {
     const isGray = image[i] === image[i + 1] && image[i] === image[i + 2];
     if (!isGray) assert.fail(`pixel ${i / 4}`);
   }
-  assert.deepEqual(image, mono(12));
-  assert.notDeepEqual(image, mono(13));
-  for (const palette of palettes.filter((name) => name !== "mono")) {
-    assert.notDeepEqual(image, render({ seed: 12, palette }, 400, 700));
+});
+
+test("a seed always gives the same image", () => {
+  const phase = (seed: number) => render({ seed }, 400, 700);
+  assert.deepEqual(phase(12), phase(12));
+  assert.notDeepEqual(phase(12), phase(13));
+});
+
+test("each palette gives a different image", () => {
+  const images = palettes.map((palette) => render({ palette }, 400, 700));
+  for (const [i, image] of images.entries()) {
+    for (const other of images.slice(i + 1)) assert.notDeepEqual(image, other);
+  }
+});
+
+test("a portrait image is the landscape image, turned by 90 degrees", () => {
+  const [long, short] = [480, 320];
+  const landscape = render({ id: "clifford" }, long, short);
+  const portrait = render({ id: "clifford" }, short, long);
+  for (let row = 0; row < short; row++) {
+    for (let column = 0; column < long; column++) {
+      const from = 4 * (row * long + column);
+      const to = 4 * (column * short + short - 1 - row);
+      const isSame = [0, 1, 2].every(
+        (c) => landscape[from + c] === portrait[to + c],
+      );
+      if (!isSame) assert.fail(`row ${row}, column ${column}`);
+    }
   }
 });

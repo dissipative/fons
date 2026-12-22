@@ -1,8 +1,9 @@
 import type { JobResult } from "./levels.ts";
 
-/** The functions of kernel.wasm. They write 16-bit results from address 0. */
+/** The functions of kernel.wasm. */
 export interface Kernel {
   memory: WebAssembly.Memory;
+  /** Writes 16-bit results from address 0. */
   bathymetry(
     width: number,
     height: number,
@@ -12,6 +13,7 @@ export interface Kernel {
     angleA: number,
     angleB: number,
   ): void;
+  /** Adds to the 16-bit results from address 0. */
   clifford(
     width: number,
     height: number,
@@ -20,6 +22,8 @@ export interface Kernel {
     v: number,
     orbitPair: number,
   ): void;
+  /** Works on four grids from address 0, and gives the address of the result. */
+  react(width: number, height: number, steps: number): number;
 }
 
 const MEMORY_PAGE_BYTES = 65536;
@@ -38,9 +42,12 @@ export function loadKernel(bytes: BufferSource): Kernel | undefined {
 
 /** Makes room for `length` results. The view shows the memory of the kernel. */
 export function reserveResults({ memory }: Kernel, length: number): JobResult {
-  const missingBytes =
-    length * Uint16Array.BYTES_PER_ELEMENT - memory.buffer.byteLength;
+  growMemory(memory, length * Uint16Array.BYTES_PER_ELEMENT);
+  return new Uint16Array(memory.buffer, 0, length);
+}
+
+export function growMemory(memory: WebAssembly.Memory, bytes: number) {
+  const missingBytes = bytes - memory.buffer.byteLength;
   if (missingBytes > 0)
     memory.grow(Math.ceil(missingBytes / MEMORY_PAGE_BYTES));
-  return new Uint16Array(memory.buffer, 0, length);
 }

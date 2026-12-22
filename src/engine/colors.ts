@@ -2,6 +2,10 @@ import type { Palette } from "./options.ts";
 
 export type Rgb = [red: number, green: number, blue: number];
 
+export function toCss(color: Rgb, alpha: number): string {
+  return `rgba(${color.join(",")},${alpha})`;
+}
+
 export interface Colors {
   /**
    * @param position Position along the hue range, 0 to 1.
@@ -37,7 +41,7 @@ export function createColors(palette: Palette, hue: number): Colors {
   }
 
   function ink(position: number, contrast = 0.7, alpha = 1) {
-    return `rgba(${rgb(position, contrast).join(",")},${alpha})`;
+    return toCss(rgb(position, contrast), alpha);
   }
 
   return { rgb, ink };

@@ -1,4 +1,4 @@
-import { createColors, type Colors } from "./colors.ts";
+import { createColors, toCss, type Colors, type Rgb } from "./colors.ts";
 import { createFrame, sceneCenter, type Frame } from "./frame.ts";
 import type { Palette } from "./options.ts";
 
@@ -12,6 +12,7 @@ type SharedContext = Pick<
   CanvasRenderingContext2D,
   | "arc"
   | "beginPath"
+  | "bezierCurveTo"
   | "closePath"
   | "createRadialGradient"
   | "ellipse"
@@ -53,7 +54,22 @@ export interface CurveStyle {
   fill?: string;
 }
 
+/** Light that fades to nothing at `radius`, in scene units. */
+interface Glow {
+  x: number;
+  y: number;
+  radius: number;
+  color: Rgb;
+  opacity: number;
+}
+
+export interface Background {
+  color: Rgb;
+  glows: Glow[];
+}
+
 export interface Scene extends Frame, Colors {
+  palette: Palette;
   context: DrawingContext;
   /** Draws a line through the points for `t` from 0 to 1. */
   drawCurve(style: CurveStyle, pointAt: (t: number) => Point): void;
@@ -63,11 +79,13 @@ export interface SceneOptions {
   palette: Palette;
   seed: number;
   hue: number;
+  /** Replaces the background of the dark palette. */
+  darkBackground?: Background;
 }
 
 export function createScene(
   canvas: DrawingCanvas,
-  { palette, seed, hue }: SceneOptions,
+  { palette, seed, hue, darkBackground }: SceneOptions,
 ): Scene {
   const context = canvas.getContext("2d");
   if (!context) throw new Error("The canvas has no 2D context");
@@ -77,10 +95,12 @@ export function createScene(
   const scene: Scene = {
     ...frame,
     ...colors,
+    palette,
     context,
     drawCurve: (style, pointAt) => drawCurve(context, style, pointAt),
   };
-  paintBackground(scene);
+  const background = palette === "dark" ? darkBackground : undefined;
+  paintBackground(scene, background);
   context.globalCompositeOperation =
     palette === "light" ? "multiply" : "screen";
   return scene;
@@ -104,11 +124,10 @@ function drawCurve(
 }
 
 /** Fills the image, and moves the context to scene units. */
-function paintBackground(scene: Scene) {
+function paintBackground(scene: Scene, background?: Background) {
   const { context, image, isPortrait, scale, ink } = scene;
-  const { visibleWidth, visibleHeight } = scene;
   context.setTransform(1, 0, 0, 1, 0, 0);
-  context.fillStyle = ink(0.5, 0.014);
+  context.fillStyle = background ? toCss(background.color, 1) : ink(0.5, 0.014);
   context.fillRect(0, 0, image.width, image.height);
 
   context.translate(image.width / 2, image.height / 2);
@@ -116,10 +135,26 @@ function paintBackground(scene: Scene) {
   context.scale(scale, scale);
   context.translate(-sceneCenter.x, -sceneCenter.y);
 
+  if (background) {
+    for (const glow of background.glows) paintGlow(scene, glow);
+    return;
+  }
   const halo = context.createRadialGradient(705, 440, 10, 705, 440, 850);
   halo.addColorStop(0, ink(0.28, 0.115));
   halo.addColorStop(1, ink(0.68, 0.006));
-  context.fillStyle = halo;
+  fillVisiblePart(scene, halo);
+}
+
+function paintGlow(scene: Scene, { x, y, radius, color, opacity }: Glow) {
+  const light = scene.context.createRadialGradient(x, y, 0, x, y, radius);
+  light.addColorStop(0, toCss(color, opacity));
+  light.addColorStop(1, toCss(color, 0));
+  fillVisiblePart(scene, light);
+}
+
+function fillVisiblePart(scene: Scene, gradient: CanvasGradient) {
+  const { context, visibleWidth, visibleHeight } = scene;
+  context.fillStyle = gradient;
   // One more unit on each side hides the edge.
   context.fillRect(
     sceneCenter.x - 1 - visibleWidth / 2,

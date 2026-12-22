@@ -1,9 +1,11 @@
+import { toCss } from "../colors.ts";
+import { differenceFromOriginal } from "../frame.ts";
 import { TAU } from "../math.ts";
 import type { DrawnModel } from "./model.ts";
 
 const { sin, cos, hypot } = Math;
 
-const RINGS = 550;
+const RINGS = 570;
 
 type Point3D = [x: number, y: number, z: number];
 
@@ -18,40 +20,63 @@ function knotPoint(t: number, turn: number): Point3D {
   ];
 }
 
+/**
+ * The colors of the original image: dark red for far rings, peach for near
+ * rings. Between them, a color is up to 5 levels away from the original.
+ */
+function darkColor(nearness: number) {
+  return toCss(
+    [201 + 54 * nearness, 58 + 138 * nearness, 40 + 101 * nearness],
+    0.42 + 0.56 * nearness,
+  );
+}
+
 export const trefoil: DrawnModel = {
   name: "Trefoil",
   description: "Trefoil knot",
   hue: 18,
+  darkBackground: {
+    color: [16, 11, 17],
+    glows: [
+      { x: 660, y: 440, radius: 670, color: [102, 35, 38], opacity: 0.5 },
+    ],
+  },
 
-  draw({ context, angleB, shift, ink, drawCurve }) {
+  draw(scene) {
+    const { context, palette, ink, drawCurve } = scene;
+    const { angleB, shift } = differenceFromOriginal(scene);
+    const isDark = palette === "dark";
     context.globalCompositeOperation = "source-over";
-    const knot = (t: number) => knotPoint(t, 0.42 + 0.42 * shift);
+    const knot = (t: number) => knotPoint(t, 0.4735 + 0.42 * shift);
     const rings = Array.from({ length: RINGS }, (_, i) => (i * TAU) / RINGS);
     const farRingsFirst = rings.sort((s, t) => knot(s)[2] - knot(t)[2]);
 
     for (const t of farRingsFirst) {
       const [x, y, z] = knot(t);
-      const [nextX, nextY, nextZ] = knot(t + 0.001);
-      const dx = nextX - x;
-      const dy = nextY - y;
-      const dz = nextZ - z;
+      const [startX, startY, startZ] = knot(t - 0.001);
+      const [endX, endY, endZ] = knot(t + 0.001);
+      const dx = endX - startX;
+      const dy = endY - startY;
+      const dz = endZ - startZ;
       const flatLength = hypot(dx, dy);
       const length = hypot(dx, dy, dz);
       const nearness = (1 + z) / 2;
       const style = {
-        segments: 88,
-        color: ink(0.5 + 0.5 * sin(t), 0.25 + 0.54 * nearness),
-        lineWidth: 0.95,
-        fill: ink(0.5, 0.038, 0.72),
+        segments: 128,
+        color: isDark
+          ? darkColor(nearness)
+          : ink(0.5 + 0.5 * sin(t), 0.25 + 0.54 * nearness),
+        lineWidth: 0.82,
+        fill: isDark ? "rgba(25,11,19,0.63)" : ink(0.5, 0.038, 0.72),
       };
       drawCurve(style, (f) => {
         const u = TAU * f;
-        const r = 0.54 + 0.09 * cos(3 * u + 6 * t + angleB);
+        const r = 0.56 + 0.08 * cos(3 * u + 6 * t + angleB);
         const p = (r * cos(u)) / flatLength;
         const q = (r * sin(u) * dz) / (flatLength * length);
         return [
-          730 + 151 * (x + p * dy + q * dx),
-          445 + 106 * (y - p * dx + q * dy),
+          660 + 153 * (x + p * dy + q * dx),
+          435 - 113 * (y - p * dx + q * dy),
         ];
       });
     }

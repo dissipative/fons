@@ -1,18 +1,28 @@
-import type { Frame } from "../frame.ts";
+import type { Rgb } from "../colors.ts";
+import { differenceFromOriginal, type Frame } from "../frame.ts";
 import { reserveResults, type Kernel } from "../kernel.ts";
 import {
+  brightnessColor,
   joinRows,
-  sampleField,
-  type Field,
+  sampleLevels,
+  toLevel,
   type Levels,
   type JobRange,
 } from "../levels.ts";
+import type { Scene } from "../scene.ts";
 import type { ParallelModel } from "./model.ts";
 
-const { sin, cos, exp, hypot } = Math;
+const { sin, cos, exp, floor, hypot } = Math;
 
-const LEVELS_PER_UNIT = 20;
+const CONTOURS_PER_UNIT = 21;
 const SLOPE_STEP = 0.002;
+
+// A level holds three values: bits 0 to 7 are the shade of the relief, bits 8
+// to 14 are the strength of the contour line, and bit 15 marks a major line.
+/** Steps for a shade of 1. The lightest relief has a shade of about 1.6. */
+const SHADE_STEPS = 150;
+const MAX_SHADE = 255;
+const LINE_STEPS = 127;
 
 export const bathymetry: ParallelModel = {
   name: "Bathymetry",
@@ -23,16 +33,35 @@ export const bathymetry: ParallelModel = {
   compute: (frame, rows, kernel) =>
     kernel
       ? computeWithKernel(frame, rows, kernel)
-      : sampleField(frame, bathymetryField(frame), rows),
+      : sampleLevels(frame, bathymetryLevels(frame), rows),
   merge: joinRows,
+  levelColor,
 };
+
+function levelColor(scene: Scene, level: number): Rgb {
+  const shade = (level & 255) / SHADE_STEPS;
+  const line = ((level >> 8) & 127) / LINE_STEPS;
+  const isMajor = level >> 15 === 1;
+  if (scene.palette !== "dark") {
+    const brightness = 0.35 * shade + (isMajor ? 0.74 : 0.32) * line;
+    return brightnessColor(scene, toLevel(brightness));
+  }
+  // The colors of the original image. The canvas limits them to 255.
+  const [red, green, blue] = isMajor ? [169, 181, 157] : [40, 57, 76];
+  return [
+    floor(7 + 62 * shade + red * line),
+    floor(10 + 58 * shade + green * line),
+    floor(28 + 126 * shade + blue * line),
+  ];
+}
 
 function computeWithKernel(
   frame: Frame,
   rows: JobRange,
   kernel: Kernel,
 ): Levels {
-  const { width, height, scale, angleA, angleB } = frame;
+  const { width, height, scale } = frame;
+  const { angleA, angleB } = differenceFromOriginal(frame);
   const { from, to } = rows;
   const results = reserveResults(kernel, width * (to - from));
   kernel.bathymetry(width, height, from, to, scale, angleA, angleB);
@@ -40,9 +69,11 @@ function computeWithKernel(
 }
 
 /** `bathymetry` in assembly/kernel.ts has the same formula. */
-function bathymetryField({ scale, angleA, angleB }: Frame): Field {
-  const lineStrength = Math.min(1, scale * 0.62);
-  const lineWidthFactor = Math.max(0.32, 0.54 / scale);
+function bathymetryLevels(frame: Frame) {
+  const { angleA, angleB } = differenceFromOriginal(frame);
+  // In a small image the lines are wider and weaker, so the balance stays.
+  const lineStrength = Math.min(1, (frame.scale * 0.29) / 0.55);
+  const lineWidthFactor = (10500 / 430) * Math.max(0.29, 0.55 / frame.scale);
 
   function relief(x: number, y: number) {
     const u =
@@ -61,27 +92,28 @@ function bathymetryField({ scale, angleA, angleB }: Frame): Field {
     );
   }
 
-  return (sceneX, sceneY) => {
-    const x = (sceneX - 710) / 430;
-    const y = (sceneY - 450) / 430;
+  return (sceneX: number, sceneY: number) => {
+    // The original samples the corner of a pixel, which adds 0.16 units.
+    const x = (sceneX - 680.16) / 430;
+    const y = (sceneY - 450.16) / 430;
     const depth = relief(x, y);
     const slopeX = relief(x + SLOPE_STEP, y) - depth;
     const slopeY = relief(x, y + SLOPE_STEP) - depth;
+    const fade = exp(-0.25 * x * x - 0.28 * y * y);
+    const light = 0.47 + 0.34 * depth + 70.2 * (slopeX + slopeY);
+    const shade = fade * Math.max(0.02, light);
 
-    // Each seventh contour line is stronger.
-    const level = depth * LEVELS_PER_UNIT;
-    const nearestLine = Math.round(level);
-    const lineWeight = nearestLine % 7 ? 0.32 : 0.74;
-    const lineWidth = Math.max(
-      0.013,
-      hypot(slopeX, slopeY) * 24 * lineWidthFactor,
-    );
+    const contour = depth * CONTOURS_PER_UNIT;
+    const nearestLine = Math.round(contour);
+    const lineWidth = Math.max(0.015, hypot(slopeX, slopeY) * lineWidthFactor);
     const line =
-      exp(-(((level - nearestLine) / lineWidth) ** 2)) *
-      lineWeight *
-      lineStrength;
+      exp(-(((contour - nearestLine) / lineWidth) ** 2)) * fade * lineStrength;
 
-    const fade = exp(-0.24 * x * x - 0.28 * y * y);
-    return fade * (0.17 + 0.12 * depth + 21 * (slopeX + slopeY) + line);
+    // Each seventh line is a major line.
+    return (
+      Math.min(MAX_SHADE, Math.round(shade * SHADE_STEPS)) +
+      256 * Math.round(line * LINE_STEPS) +
+      (nearestLine % 7 ? 0 : 32768)
+    );
   };
 }

@@ -7,3 +7,4 @@
 !src
 src/**/*.test.ts
 src/**/*.test.tsx
+src/engine/originals
