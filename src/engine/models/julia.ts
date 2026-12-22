@@ -62,9 +62,9 @@ function levelColor(scene: Scene, level: number): Rgb {
   // The colors of the original image: rings around the set, and a light edge.
   const ring = 0.5 + 0.5 * cos(3.4 * log(1 + distance));
   const edge = exp(-distance / 0.75);
-  return [
+  return scene.adjust([
     10 + 151 * closeness + 38 * edge,
     6 + closeness * (46 + 63 * ring) + 46 * edge,
     18 + closeness * (61 + 35 * ring) + 28 * edge,
-  ];
+  ]);
 }

@@ -81,7 +81,11 @@ function assertSameLevels(options: RenderOptions) {
   const [job] = splitIntoJobs(options, 1);
   const levels = computeJob(options, job);
   assert.ok(new Set(levels).size > 100, "The levels are different");
-  assert.deepEqual(computeJob(options, job, kernel), levels);
+  const kernelLevels = computeJob(options, job, kernel);
+  // `deepEqual` can use all the memory to describe the difference of two images.
+  assert.ok(
+    Buffer.from(kernelLevels.buffer).equals(Buffer.from(levels.buffer)),
+  );
 }
 
 test.each<ModelId>(["bathymetry", "clifford"])(

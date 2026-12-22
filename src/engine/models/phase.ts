@@ -1,3 +1,4 @@
+import { toCss, type Colors } from "../colors.ts";
 import { differenceFromOriginal, sceneCenter } from "../frame.ts";
 import type { DrawnModel } from "./model.ts";
 
@@ -6,9 +7,9 @@ const { sin, cos, exp } = Math;
 const LINES = 260;
 
 /** The colors of the original image. */
-function darkColor(line: number, isStrong: boolean) {
-  if (isStrong) return "rgba(202,255,234,0.69)";
-  return line < 135 ? "rgba(55,189,179,0.39)" : "rgba(104,255,175,0.39)";
+function darkColor({ adjust }: Colors, line: number, isStrong: boolean) {
+  if (isStrong) return toCss(adjust([202, 255, 234]), 0.69);
+  return toCss(adjust(line < 135 ? [55, 189, 179] : [104, 255, 175]), 0.39);
 }
 
 export const phase: DrawnModel = {
@@ -31,9 +32,10 @@ export const phase: DrawnModel = {
       const u = t - 0.5;
       const isStrong = line % 19 === 0;
       const paletteColor = isStrong ? ink(t, 0.8, 0.84) : ink(t, 0.55, 0.4);
+      const isDark = palette === "dark";
       const style = {
         segments: 900,
-        color: palette === "dark" ? darkColor(line, isStrong) : paletteColor,
+        color: isDark ? darkColor(scene, line, isStrong) : paletteColor,
         lineWidth: isStrong ? 0.88 : 0.43,
       };
       drawCurve(style, (f) => {

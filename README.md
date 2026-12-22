@@ -1,6 +1,6 @@
 # Fons Studio
 
-Fons Studio is a generator of algorithmic desktop wallpapers. Choose one of 13 models, a palette, a resolution and a seed, and save the result as a PNG of up to 8K UHD. The same parameters on the same machine always give the same image.
+Fons Studio is a generator of algorithmic desktop wallpapers. Choose one of 13 models, a palette, the colors, a resolution and a seed, and save the result as a PNG of up to 8K UHD. The same parameters on the same machine always give the same image.
 
 Try it in your browser: <https://dissipative.github.io/fons/>
 
@@ -42,6 +42,9 @@ curl -f 'http://127.0.0.1:8787/render?id=phase&palette=dark&seed=42&w=5120&h=288
 | `palette` | `dark`, `light`, `color`, `mono` |
 | `seed` | An integer from 0 to 999999 |
 | `w`, `h` | From 320 to 7680 pixels, maximum 33,177,600 pixels in total, maximum aspect ratio 4:1 |
+| `hue` | Optional. The main color, an integer from 0 to 359 degrees |
+| `range` | Optional. The width of the hue range around the main color, an integer from 0 to 360 degrees |
+| `saturation` | Optional. An integer from 0 to 100 percent |
 
 The server renders one image at a time and stores no images. It replies with 400 for bad parameters and with 429 while it is busy. A render stops after 90 seconds.
 
@@ -49,6 +52,7 @@ Fons Studio is for personal use on your own machine. It has no authentication an
 
 ## Details of the output
 
+- Without `hue`, `range` and `saturation`, each model has its own colors. In the interface, these sliders then show "Auto". The palette `mono` ignores them.
 - A change of resolution keeps the composition. The density of small details can change.
 - A portrait image turns the composition by 90 degrees.
 - Lines can look slightly different between browsers and the server.

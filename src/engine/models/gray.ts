@@ -67,11 +67,11 @@ function levelColor(scene: Scene, level: number): Rgb {
   }
   // The colors of the original image.
   const edge = exp(-(((amount - 0.145) * 45) ** 2));
-  return [
+  return scene.adjust([
     6 + 95 * amount + 68 * shade + 42 * edge,
     9 + 269 * amount + 105 * shade + 50 * edge,
     21 + 457 * amount + 83 * shade + 58 * edge,
-  ];
+  ]);
 }
 
 function grayLevels(cells: Float32Array, { visibleWidth }: Frame) {

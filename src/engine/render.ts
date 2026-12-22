@@ -43,17 +43,25 @@ export interface FinishedWork {
 /** Draws an image. The size of the canvas sets the size of the image. */
 export function draw(
   canvas: DrawingCanvas,
-  { id, palette, seed }: Pick<RenderOptions, "id" | "palette" | "seed">,
+  options: Omit<RenderOptions, keyof ImageSize>,
   { kernel, parts = [] }: FinishedWork = {},
 ) {
+  const { id, palette, seed, hue, hueRange, saturation } = options;
   const model = models[id];
-  const { hue, darkBackground } = model;
-  const scene = createScene(canvas, { palette, seed, hue, darkBackground });
+  const scene = createScene(canvas, {
+    palette,
+    seed,
+    modelHue: model.hue,
+    colorSettings: { hue, hueRange, saturation },
+    darkBackground: model.darkBackground,
+  });
   if (!isParallel(model)) return model.draw(scene);
   const { width, height } = canvas;
-  const options = { id, palette, seed, width, height };
+  const jobOptions = { id, palette, seed, width, height };
   const results = parts.length
     ? parts
-    : splitIntoJobs(options, 1).map((job) => computeJob(options, job, kernel));
+    : splitIntoJobs(jobOptions, 1).map((job) =>
+        computeJob(jobOptions, job, kernel),
+      );
   paintLevels(scene, model.merge(results), model);
 }

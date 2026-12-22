@@ -1,4 +1,4 @@
-import { toCss } from "../colors.ts";
+import { toCss, type Colors } from "../colors.ts";
 import { differenceFromOriginal } from "../frame.ts";
 import { TAU } from "../math.ts";
 import type { DrawnModel } from "./model.ts";
@@ -24,9 +24,9 @@ function knotPoint(t: number, turn: number): Point3D {
  * The colors of the original image: dark red for far rings, peach for near
  * rings. Between them, a color is up to 5 levels away from the original.
  */
-function darkColor(nearness: number) {
+function darkColor({ adjust }: Colors, nearness: number) {
   return toCss(
-    [201 + 54 * nearness, 58 + 138 * nearness, 40 + 101 * nearness],
+    adjust([201 + 54 * nearness, 58 + 138 * nearness, 40 + 101 * nearness]),
     0.42 + 0.56 * nearness,
   );
 }
@@ -43,7 +43,7 @@ export const trefoil: DrawnModel = {
   },
 
   draw(scene) {
-    const { context, palette, ink, drawCurve } = scene;
+    const { context, palette, ink, adjust, drawCurve } = scene;
     const { angleB, shift } = differenceFromOriginal(scene);
     const isDark = palette === "dark";
     context.globalCompositeOperation = "source-over";
@@ -64,10 +64,12 @@ export const trefoil: DrawnModel = {
       const style = {
         segments: 128,
         color: isDark
-          ? darkColor(nearness)
+          ? darkColor(scene, nearness)
           : ink(0.5 + 0.5 * sin(t), 0.25 + 0.54 * nearness),
         lineWidth: 0.82,
-        fill: isDark ? "rgba(25,11,19,0.63)" : ink(0.5, 0.038, 0.72),
+        fill: isDark
+          ? toCss(adjust([25, 11, 19]), 0.63)
+          : ink(0.5, 0.038, 0.72),
       };
       drawCurve(style, (f) => {
         const u = TAU * f;

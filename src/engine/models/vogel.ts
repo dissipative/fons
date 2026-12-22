@@ -1,4 +1,4 @@
-import { toCss } from "../colors.ts";
+import { toCss, type Colors } from "../colors.ts";
 import { differenceFromOriginal } from "../frame.ts";
 import { TAU } from "../math.ts";
 import type { DrawnModel } from "./model.ts";
@@ -9,13 +9,13 @@ const DOTS = 4900;
 const GOLDEN_ANGLE_FACTOR = 3 - sqrt(5);
 
 /** The colors of the original image, from wine red to gold. */
-function darkColor(light: number) {
+function darkColor({ adjust }: Colors, light: number) {
   return toCss(
-    [
+    adjust([
       93 + 188 * light - 27 * light ** 2,
       25 + 41 * light + 118 * light ** 2,
       41 + 90 * light - 10 * light ** 2,
-    ],
+    ]),
     0.91,
   );
 }
@@ -32,7 +32,7 @@ export const vogel: DrawnModel = {
   },
 
   draw(scene) {
-    const { context, palette, ink } = scene;
+    const { context, palette, ink, adjust } = scene;
     const { angleA, angleB, shift } = differenceFromOriginal(scene);
     const isDark = palette === "dark";
     context.globalCompositeOperation = "source-over";
@@ -47,7 +47,7 @@ export const vogel: DrawnModel = {
       const light = Math.max(0, 0.7 * z - 0.52 * x + 0.48 * y + ripple);
       const size = (3.9 + 2.5 * z) * (0.4 + 0.6 * light ** 0.4);
       context.fillStyle = isDark
-        ? darkColor(light)
+        ? darkColor(scene, light)
         : ink(r, 0.085 + 0.69 * light, 0.94);
       context.beginPath();
       context.ellipse(
@@ -61,7 +61,7 @@ export const vogel: DrawnModel = {
       );
       context.fill();
       if (!isDark) continue;
-      context.strokeStyle = toCss([255, 218, 147], 0.68 * light);
+      context.strokeStyle = toCss(adjust([255, 218, 147]), 0.68 * light);
       context.stroke();
     }
   },

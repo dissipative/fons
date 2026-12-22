@@ -87,7 +87,9 @@ export function paintLevels(
   const { context, image, isPortrait, width, height } = scene;
   const colors = new Array<Rgb | undefined>(LEVEL_VALUES);
   const light = scene.palette === "dark" ? darkLight : undefined;
-  const [lightRed, lightGreen, lightBlue] = light?.color ?? [0, 0, 0];
+  const [lightRed, lightGreen, lightBlue] = light
+    ? scene.adjust(light.color)
+    : [0, 0, 0];
   const { columns, rows } = lightStrength(scene, light);
   const imageData = context.createImageData(image.width, image.height);
   const { data } = imageData;

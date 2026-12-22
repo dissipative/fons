@@ -1,5 +1,6 @@
 import { limits, modelIds, models, type ModelId } from "../../engine/index.ts";
 import type { Settings } from "../hooks/useSettings.ts";
+import { ColorSliders } from "./ColorSliders.tsx";
 import { Icon } from "./Icon.tsx";
 import { NumberInput } from "./NumberInput.tsx";
 import { PalettePicker } from "./PalettePicker.tsx";
@@ -31,9 +32,10 @@ export function SettingsForm(props: SettingsFormProps) {
       </div>
       <ModelPicker selected={settings.id} onSelect={(id) => onChange({ id })} />
       <PalettePicker
-        selected={settings.palette}
+        settings={settings}
         onSelect={(palette) => onChange({ palette })}
       />
+      <ColorSliders settings={settings} onChange={onChange} />
       <ResolutionPicker
         width={settings.width}
         height={settings.height}

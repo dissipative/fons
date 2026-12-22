@@ -41,6 +41,12 @@ test("accepts only supported options", () => {
     { palette: "bad" },
     { width: 7680, height: 7680 },
     { width: 4000, height: 320 },
+    { hue: -1 },
+    { hue: 360 },
+    { hue: 1.5 },
+    { hue: NaN },
+    { hueRange: 361 },
+    { saturation: 101 },
   ]) {
     const options = { ...defaultOptions, ...changes };
     assert.equal(checkOptions(options), undefined, JSON.stringify(changes));
@@ -61,6 +67,29 @@ test("a query keeps its format, so old links open the same image", () => {
   assert.equal(pngFileName(options), "Fons-julia-mono-0-1320x2868.png");
 });
 
+test("a query and a file name have only the color settings that are set", () => {
+  const query = "id=julia&palette=dark&seed=7&w=1920&h=1080";
+  const options: RenderOptions = {
+    id: "julia",
+    palette: "dark",
+    seed: 7,
+    width: 1920,
+    height: 1080,
+    hue: 0,
+    saturation: 80,
+  };
+  const colorQuery = `${query}&hue=0&saturation=80`;
+  assert.equal(formatQuery(options), colorQuery);
+  assert.deepEqual(parseQuery(colorQuery), options);
+  assert.equal(
+    pngFileName(options),
+    "Fons-julia-dark-hue0-saturation80-7-1920x1080.png",
+  );
+  assert.equal(parseQuery(`${query}&range=360`)?.hueRange, 360);
+  const removed = { ...options, hue: undefined, saturation: undefined };
+  assert.equal(formatQuery(removed), query);
+});
+
 test("the last value of a repeated parameter counts", () => {
   const query = "id=julia&palette=mono&seed=1&w=1320&h=2868&seed=2";
   assert.equal(parseQuery(query)?.seed, 2);
@@ -71,6 +100,10 @@ test.each([
   "id=julia&palette=mono&w=1320&h=2868",
   "id=julia&palette=mono&seed=&w=1320&h=2868",
   "id=julia&palette=mono&seed=x&w=1320&h=2868",
+  "id=julia&palette=mono&seed=1&w=1320&h=2868&hue=",
+  "id=julia&palette=mono&seed=1&w=1320&h=2868&hue=360",
+  "id=julia&palette=mono&seed=1&w=1320&h=2868&range=x",
+  "id=julia&palette=mono&seed=1&w=1320&h=2868&saturation=-1",
 ])("rejects the query '%s'", (query) => {
   assert.equal(parseQuery(query), undefined);
 });
@@ -99,7 +132,8 @@ test.each(modelIds)("%s has no color in mono", (id) => {
 
 test("a seed always gives the same image", () => {
   const phase = (seed: number) => render({ seed }, 400, 700);
-  assert.deepEqual(phase(12), phase(12));
+  // `deepEqual` can use all the memory to describe the difference of two images.
+  assert.ok(Buffer.from(phase(12)).equals(Buffer.from(phase(12))));
   assert.notDeepEqual(phase(12), phase(13));
 });
 

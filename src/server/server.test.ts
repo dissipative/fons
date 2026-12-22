@@ -46,6 +46,7 @@ test("serves the page", async () => {
 
 test("rejects bad parameters, unknown paths and other methods", async () => {
   assert.equal(statusOf(await request("/render?seed=-5")), 400);
+  assert.equal(statusOf(await request(`${SMALL_IMAGE}&hue=360`)), 400);
   assert.equal(statusOf(await request("//")), 400);
   assert.equal(statusOf(await request("/missing")), 404);
   assert.equal(statusOf(await request("/", "POST")), 405);
@@ -66,6 +67,19 @@ test("exports a 5K PNG, and rejects a second render at the same time", async () 
   const png = response.subarray(response.indexOf("\r\n\r\n") + 4);
   const image = await loadImage(png);
   assert.deepEqual([image.width, image.height], [5120, 2880]);
+});
+
+test("a color setting changes the PNG and its name", async () => {
+  const normal = await request(SMALL_IMAGE);
+  const red = await request(`${SMALL_IMAGE}&hue=0`);
+  assert.equal(statusOf(red), 200);
+  assert.match(
+    red.toString("latin1"),
+    /filename="Fons-phase-dark-hue0-42-320x320\.png"/,
+  );
+  const pngOf = (response: Buffer) =>
+    response.subarray(response.indexOf("\r\n\r\n") + 4);
+  assert.ok(!pngOf(red).equals(pngOf(normal)));
 });
 
 test("a failed render gives status 500, and the next render works", async () => {

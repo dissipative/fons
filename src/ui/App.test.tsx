@@ -19,6 +19,7 @@ vi.mock("./rendering/thumbnail.ts", () => ({
   renderThumbnail: vi.fn(async (id: ModelId) => `data:image/jpeg,${id}`),
 }));
 
+const DEFAULT_LINK = "#id=phase&palette=dark&seed=42&w=5120&h=2880";
 const JULIA_LINK = "#id=julia&palette=mono&seed=7&w=1920&h=1080";
 
 let container: HTMLElement;
@@ -64,6 +65,12 @@ async function enter(selector: string, value: string) {
   });
 }
 
+/** The page changes the link after a pause. */
+async function linkOfPage() {
+  await wait(300);
+  return location.hash;
+}
+
 /** The test DOM sends this event after `replaceState`. A browser does not. */
 function ignoreFalseHashChange(event: Event) {
   if (event instanceof HashChangeEvent) event.stopImmediatePropagation();
@@ -101,7 +108,7 @@ test("a link sets all fields", async () => {
 
 test("a bad link gives the default settings", async () => {
   await openPage("#id=unknown&palette=mono&seed=7&w=1920&h=1080");
-  assert.equal(location.hash, "#id=phase&palette=dark&seed=42&w=5120&h=2880");
+  assert.equal(await linkOfPage(), DEFAULT_LINK);
 });
 
 test("a new link in the address bar changes the page", async () => {
@@ -117,13 +124,95 @@ test("each control changes the link", async () => {
   await click("Light");
   await enter("#seed", "123");
   await enter("#resolution", "1320x2868");
-  assert.equal(location.hash, "#id=vogel&palette=light&seed=123&w=1320&h=2868");
+  assert.equal(
+    await linkOfPage(),
+    "#id=vogel&palette=light&seed=123&w=1320&h=2868",
+  );
   await enter("#algorithm", "gray");
-  assert.match(location.hash, /^#id=gray&/);
+  assert.match(await linkOfPage(), /^#id=gray&/);
   await click("Random variant");
-  assert.match(location.hash, /&seed=\d+&/);
+  assert.match(await linkOfPage(), /&seed=\d+&/);
   await click("Reset");
-  assert.equal(location.hash, "#id=phase&palette=dark&seed=42&w=5120&h=2880");
+  assert.equal(await linkOfPage(), DEFAULT_LINK);
+});
+
+test("a slider sets a color, and a button removes all color settings", async () => {
+  await openPage(`${DEFAULT_LINK}&range=100`);
+  const textOf = (name: string) => find(`output[for="${name}"]`).textContent;
+  assert.equal(find<HTMLInputElement>("#hueRange").value, "100");
+  assert.deepEqual(["hue", "hueRange"].map(textOf), ["Auto", "100°"]);
+
+  await enter("#hue", "220");
+  await enter("#saturation", "0");
+  assert.equal(textOf("hue"), "220°");
+  assert.equal(textOf("saturation"), "0%");
+  assert.equal(
+    await linkOfPage(),
+    `${DEFAULT_LINK}&hue=220&range=100&saturation=0`,
+  );
+  const { calls } = vi.mocked(renderPixels).mock;
+  assert.equal(calls.at(-1)?.[0].hue, 220);
+
+  await click("Automatic colors");
+  assert.equal(await linkOfPage(), DEFAULT_LINK);
+  assert.equal(textOf("hue"), "Auto");
+  assert.equal(button("Automatic colors").disabled, true);
+});
+
+test("the automatic sliders show the colors of the model and the palette", async () => {
+  await openPage();
+  const valueOf = (name: string) => find<HTMLInputElement>(`#${name}`).value;
+  const sliders = ["hue", "hueRange", "saturation"];
+  assert.deepEqual(sliders.map(valueOf), ["165", "36", "65"]);
+  await click("Vogel");
+  await click("Color");
+  assert.deepEqual(sliders.map(valueOf), ["8", "260", "90"]);
+});
+
+test("the sliders have no use in the mono palette, and keep their values", async () => {
+  await openPage(`${DEFAULT_LINK}&hue=220`);
+  await click("Mono");
+  assert.equal(find<HTMLInputElement>("#hue").disabled, true);
+  assert.match(await linkOfPage(), /palette=mono.*&hue=220$/);
+  await click("Dark");
+  assert.equal(find<HTMLInputElement>("#hue").disabled, false);
+  assert.equal(find<HTMLInputElement>("#hue").value, "220");
+});
+
+test("the samples of the palettes have the colors of the model", async () => {
+  await openPage();
+  const sampleOf = (name: string) => {
+    const sample = button(name).querySelector("i");
+    return sample?.style.background ?? "";
+  };
+  const [phase, mono] = ["Dark", "Mono"].map(sampleOf);
+  assert.match(phase, /gradient/);
+  await click("Vogel");
+  assert.notEqual(sampleOf("Dark"), phase);
+  assert.equal(sampleOf("Mono"), mono);
+  await enter("#hue", "165");
+  assert.equal(sampleOf("Dark"), phase);
+});
+
+test("a fast change of a slider changes the link only once", async () => {
+  await openPage();
+  await wait(300);
+  const replaceState = vi.spyOn(history, "replaceState");
+  for (let hue = 100; hue < 200; hue++) {
+    await enter("#hue", String(hue));
+    await wait(10);
+  }
+  assert.equal(await linkOfPage(), `${DEFAULT_LINK}&hue=199`);
+  assert.equal(replaceState.mock.calls.length, 1);
+});
+
+test("a bad value does not stop the link of the valid change before it", async () => {
+  await openPage("#id=julia&palette=mono&seed=7&w=1000&h=1080");
+  await wait(300);
+  await enter('[aria-label="Width"]', "1200");
+  await wait(150);
+  await enter('[aria-label="Width"]', "12000");
+  assert.match(await linkOfPage(), /&w=1200&h=1080$/);
 });
 
 test("a custom size has two fields and a swap button", async () => {
@@ -132,7 +221,7 @@ test("a custom size has two fields and a swap button", async () => {
   await enter("#resolution", "custom");
   await enter('[aria-label="Width"]', "1000");
   await click("Swap width and height");
-  assert.match(location.hash, /&w=1080&h=1000$/);
+  assert.match(await linkOfPage(), /&w=1080&h=1000$/);
 });
 
 test("a number field keeps the typed text", async () => {
@@ -141,7 +230,7 @@ test("a number field keeps the typed text", async () => {
   await enter(width, "080");
   assert.equal(find<HTMLInputElement>(width).value, "080");
   await enter(width, "2080");
-  assert.match(location.hash, /&w=2080&h=1000$/);
+  assert.match(await linkOfPage(), /&w=2080&h=1000$/);
   await click("Swap width and height");
   assert.equal(find<HTMLInputElement>(width).value, "1000");
 });
@@ -156,7 +245,7 @@ test("a bad size keeps the last link and starts no render", async () => {
     assert.equal(find(".tag").textContent, "Check the settings");
     assert.match(find(".status").textContent, /^320–7680 px/);
   }
-  assert.match(location.hash, /&w=1000&h=1080$/);
+  assert.match(await linkOfPage(), /&w=1000&h=1080$/);
   assert.equal(vi.mocked(renderPixels).mock.calls.length, 0);
 
   await click("Copy link");

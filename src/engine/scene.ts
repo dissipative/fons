@@ -1,4 +1,10 @@
-import { createColors, toCss, type Colors, type Rgb } from "./colors.ts";
+import {
+  createColors,
+  toCss,
+  type Colors,
+  type ColorSettings,
+  type Rgb,
+} from "./colors.ts";
 import { createFrame, sceneCenter, type Frame } from "./frame.ts";
 import type { Palette } from "./options.ts";
 
@@ -78,20 +84,23 @@ export interface Scene extends Frame, Colors {
 export interface SceneOptions {
   palette: Palette;
   seed: number;
-  hue: number;
+  /** The main color of the model, in degrees. */
+  modelHue: number;
+  colorSettings: ColorSettings;
   /** Replaces the background of the dark palette. */
   darkBackground?: Background;
 }
 
 export function createScene(
   canvas: DrawingCanvas,
-  { palette, seed, hue, darkBackground }: SceneOptions,
+  { palette, seed, modelHue, colorSettings, darkBackground }: SceneOptions,
 ): Scene {
   const context = canvas.getContext("2d");
   if (!context) throw new Error("The canvas has no 2D context");
   const { width, height } = canvas;
   const frame = createFrame(seed, { width, height });
-  const colors = createColors(palette, hue + frame.shift * 42);
+  const seedTurn = frame.shift * 42;
+  const colors = createColors(palette, modelHue, colorSettings, seedTurn);
   const scene: Scene = {
     ...frame,
     ...colors,
@@ -125,9 +134,11 @@ function drawCurve(
 
 /** Fills the image, and moves the context to scene units. */
 function paintBackground(scene: Scene, background?: Background) {
-  const { context, image, isPortrait, scale, ink } = scene;
+  const { context, image, isPortrait, scale, ink, adjust } = scene;
   context.setTransform(1, 0, 0, 1, 0, 0);
-  context.fillStyle = background ? toCss(background.color, 1) : ink(0.5, 0.014);
+  context.fillStyle = background
+    ? toCss(adjust(background.color), 1)
+    : ink(0.5, 0.014);
   context.fillRect(0, 0, image.width, image.height);
 
   context.translate(image.width / 2, image.height / 2);
@@ -147,8 +158,9 @@ function paintBackground(scene: Scene, background?: Background) {
 
 function paintGlow(scene: Scene, { x, y, radius, color, opacity }: Glow) {
   const light = scene.context.createRadialGradient(x, y, 0, x, y, radius);
-  light.addColorStop(0, toCss(color, opacity));
-  light.addColorStop(1, toCss(color, 0));
+  const adjusted = scene.adjust(color);
+  light.addColorStop(0, toCss(adjusted, opacity));
+  light.addColorStop(1, toCss(adjusted, 0));
   fillVisiblePart(scene, light);
 }
 

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import {
   checkOptions,
   defaultOptions,
@@ -7,6 +7,12 @@ import {
   type RenderOptions,
 } from "../../engine/index.ts";
 import { findResolution } from "../resolutions.ts";
+
+/**
+ * A slider changes the settings many times each second, and browsers limit the
+ * changes of the address: Safari permits 100 in 30 seconds.
+ */
+const LINK_DELAY_MS = 300;
 
 /** What the form shows. A number is NaN while its field is empty. */
 export interface Settings extends RenderOptions {
@@ -34,6 +40,10 @@ function writeLink(options: RenderOptions) {
 export function useSettings() {
   const [settings, setSettings] = useState(readLink);
   const options = useMemo(() => checkOptions(settings), [settings]);
+  // While a field is not valid, the link keeps the last valid settings.
+  const lastValid = useRef(options);
+  if (options) lastValid.current = options;
+  const linkOptions = lastValid.current;
 
   useEffect(() => {
     const onHashChange = () => setSettings(readLink());
@@ -42,8 +52,10 @@ export function useSettings() {
   }, []);
 
   useEffect(() => {
-    if (options) writeLink(options);
-  }, [options]);
+    if (!linkOptions) return;
+    const timer = setTimeout(writeLink, LINK_DELAY_MS, linkOptions);
+    return () => clearTimeout(timer);
+  }, [linkOptions]);
 
   function change(changes: Partial<Settings>) {
     setSettings((current) => ({ ...current, ...changes }));

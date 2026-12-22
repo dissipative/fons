@@ -98,11 +98,11 @@ function levelColor(scene: Scene, hits: number): Rgb {
   }
   // The colors of the original image.
   const density = Math.log1p(hits * HITS_FACTOR * 0.26);
-  return [
+  return scene.adjust([
     3 + 8 * density ** 2,
     9 + 38 * density,
     16 + 34 * density + 3 * density ** 2,
-  ];
+  ]);
 }
 
 /**

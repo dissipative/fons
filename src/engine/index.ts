@@ -1,3 +1,4 @@
+export { automaticColors, createColors, type ColorSettings } from "./colors.ts";
 export { loadKernel, type Kernel } from "./kernel.ts";
 export type { JobRange, JobResult } from "./levels.ts";
 export { modelIds, models, type ModelId } from "./models/index.ts";

@@ -48,11 +48,11 @@ function levelColor(scene: Scene, level: number): Rgb {
   }
   // The colors of the original image. The canvas limits them to 255.
   const [red, green, blue] = isMajor ? [169, 181, 157] : [40, 57, 76];
-  return [
+  return scene.adjust([
     floor(7 + 62 * shade + red * line),
     floor(10 + 58 * shade + green * line),
     floor(28 + 126 * shade + blue * line),
-  ];
+  ]);
 }
 
 function computeWithKernel(
