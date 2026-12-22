@@ -1,6 +1,6 @@
 # 003: TypeScript source and Preact components — report
 
-**Task:** [003-typescript.md](003-typescript.md). **Date:** 2026-12-22. **Commit:** not committed.
+**Task:** [003-typescript.md](003-typescript.md). **Date:** 2026-12-22. **Commit:** 77bcdec.
 
 **Outcome:** `done`.
 
@@ -58,15 +58,18 @@ Local:
 
 Live (deploy, production, real device):
 
-- None.
+- GitHub run 51139243629 for commit 77bcdec: the jobs `checks` and `publish` passed.
+- <https://dissipative.github.io/fons/> gives status 200. Its SHA-256 hash is the same as the hash of the local `dist/index.html`.
+- In Chrome, a link with parameters opened Julia with the correct palette, seed and size. The page showed the preview and 13 thumbnails, with no errors in the console.
+- In Chrome, the export of Julia at 1920 × 1080 gave the same pixels as the page before the change. The other 12 models were not exported from the published page.
 
 Skipped:
 
-- The publish job on GitHub. It runs only after a push to `main`.
+- None.
 
 Needs a person:
 
-- A look at the published page after the push: not done.
+- A look at the published page after the push: not done by a person. An agent opened the page in Chrome.
 - An export in Safari and on a phone: not done.
 
 ## Review
