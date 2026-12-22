@@ -43,8 +43,12 @@ jobs:
           node-version: '24'
       # The build uses only Node.js, so it needs no npm ci.
       - run: npm run build
+      # A rerun adds its artifact to the same run, so each attempt needs its own name.
       - uses: actions/upload-pages-artifact@v5
         with:
+          name: github-pages-${{ github.run_attempt }}
           path: dist
       - id: deployment
         uses: actions/deploy-pages@v5
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}

@@ -37,7 +37,8 @@ Local, on macOS with Node.js 24.24.0:
 
 Live (deploy, production, real device):
 
-- None. The repository does not exist on GitHub.
+- Commit `d940e5f`, first run on GitHub: the job `checks` passed with 27 tests. The job `publish` failed with 404, because Pages was off.
+- Pages on, second attempt: `publish` failed again. The rerun added a second artifact with the name `github-pages` to the same run, and `deploy-pages` accepts only one. Fix: the name of the artifact now contains the number of the attempt. `actionlint` passed. The fix did not run on GitHub yet.
 
 Skipped: none.
 
