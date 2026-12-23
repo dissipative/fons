@@ -1,5 +1,5 @@
 import type { Rgb } from "./colors.ts";
-import { sceneCenter, type Frame } from "./frame.ts";
+import { createPixelMap, type Frame } from "./frame.ts";
 import { fadeBackground, HALO_CONTRAST, type Scene } from "./scene.ts";
 
 /** The levels of some rows, or for Clifford the number of hits of each pixel. */
@@ -32,15 +32,13 @@ export function sampleLevels(
   levelAt: (x: number, y: number) => number,
   rows: JobRange,
 ): Levels {
-  const { width, height, scale } = frame;
+  const { width } = frame;
+  const { xAt, yAt } = createPixelMap(frame);
   const levels = new Uint16Array(width * (rows.to - rows.from));
   let index = 0;
   for (let row = rows.from; row < rows.to; row++) {
-    const y = sceneCenter.y + (row + 0.5 - height / 2) / scale;
-    for (let column = 0; column < width; column++) {
-      const x = sceneCenter.x + (column + 0.5 - width / 2) / scale;
-      levels[index++] = levelAt(x, y);
-    }
+    for (let column = 0; column < width; column++)
+      levels[index++] = levelAt(xAt(column, row), yAt(column, row));
   }
   return levels;
 }
@@ -104,7 +102,7 @@ export function paintLevels(
   const [lightRed, lightGreen, lightBlue] = darkLight
     ? lightColor(scene, darkLight)
     : [0, 0, 0];
-  const { columns, rows } = lightStrength(scene, darkLight);
+  const strengthAt = lightStrength(scene, darkLight);
   const fade = darkLight ? fadeOf(scene, levelColor(scene, 0)) : [0, 0, 0];
   const colorOf = (level: number) =>
     levelColor(scene, level).map((value, i) => value + fade[i]) as Rgb;
@@ -117,7 +115,7 @@ export function paintLevels(
         : row * image.width + column;
       const level = levels[row * width + column];
       const [red, green, blue] = (colors[level] ??= colorOf(level));
-      const strength = columns[column] * rows[row];
+      const strength = strengthAt(column, row);
       data[4 * pixel] = red + lightRed * strength;
       data[4 * pixel + 1] = green + lightGreen * strength;
       data[4 * pixel + 2] = blue + lightBlue * strength;
@@ -133,21 +131,13 @@ function fadeOf(scene: Scene, background: Rgb) {
   return faded.map((value, channel) => value - background[channel]);
 }
 
-/** The strength of the light at a pixel is `columns[column] * rows[row]`. */
-function lightStrength(
-  { width, height, scale }: Frame,
-  light: SoftLight | undefined,
-) {
-  const columns = new Float64Array(width);
-  const rows = new Float64Array(height);
-  if (!light) return { columns, rows };
-  const fade = (distance: number) => Math.exp(-(distance ** 2));
-  const left = sceneCenter.x - light.x - width / scale / 2;
-  const top = sceneCenter.y - light.y - height / scale / 2;
-  return {
-    columns: columns.map((_, i) =>
-      fade((left + (i + 0.5) / scale) / light.radiusX),
-    ),
-    rows: rows.map((_, i) => fade((top + (i + 0.5) / scale) / light.radiusY)),
+/** Gives a function for the strength of the light at a pixel, from 0 to 1. */
+function lightStrength(frame: Frame, light: SoftLight | undefined) {
+  if (!light) return () => 0;
+  const { xAt, yAt } = createPixelMap(frame);
+  return (column: number, row: number) => {
+    const x = (xAt(column, row) - light.x) / light.radiusX;
+    const y = (yAt(column, row) - light.y) / light.radiusY;
+    return Math.exp(-(x * x + y * y));
   };
 }

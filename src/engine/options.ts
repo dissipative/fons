@@ -1,5 +1,5 @@
 import type { ColorSettings } from "./colors.ts";
-import { ORIGINAL_SEED, type ScaleSettings } from "./frame.ts";
+import { ORIGINAL_SEED, type ViewSettings } from "./frame.ts";
 import { models, type ModelId } from "./models/index.ts";
 import { checkParameters, type ParameterValues } from "./parameters.ts";
 
@@ -17,16 +17,22 @@ export const limits = {
   zoom: { min: 50, max: 300 },
   lineWeight: { min: 25, max: 400 },
   glow: { min: 0, max: 200 },
+  rotation: { min: -180, max: 180 },
 };
 
 /** The settings that change the look of a model. Each one is optional. */
-export interface Adjustments extends ColorSettings, ScaleSettings {
+export interface Adjustments extends ColorSettings, ViewSettings {
   /** The strength of the background and its light, in percent. */
   glow?: number;
 }
 
 /** The other adjustments have a different normal value in each model. */
-export const normalAdjustments = { zoom: 100, lineWeight: 100, glow: 100 };
+export const normalAdjustments = {
+  zoom: 100,
+  lineWeight: 100,
+  glow: 100,
+  rotation: 0,
+};
 
 export interface RenderOptions extends Adjustments {
   id: ModelId;
@@ -88,6 +94,7 @@ function checkAdjustments(settings: Adjustments): Adjustments | undefined {
     "glow",
     "zoom",
     "lineWeight",
+    "rotation",
   ] as const) {
     const value = settings[name];
     if (value === undefined) continue;

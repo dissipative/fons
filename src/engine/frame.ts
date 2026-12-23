@@ -22,12 +22,21 @@ export interface Variation {
   shift: number;
 }
 
-/** The choice of the user, in percent. Without a value, it is 100. */
-export interface ScaleSettings {
-  /** Makes the image larger or smaller around its center. */
+/** The choice of the user. Each one is optional. */
+export interface ViewSettings {
+  /** Makes the image larger or smaller around its center. Normally 100 percent. */
   zoom?: number;
-  /** The width of the lines. */
+  /** The width of the lines. Normally 100 percent. */
   lineWeight?: number;
+  /** Turns the drawing clockwise around the center of the image, in degrees. */
+  rotation?: number;
+}
+
+/** A clockwise turn. The angle is in radians. */
+export interface Rotation {
+  angle: number;
+  cos: number;
+  sin: number;
 }
 
 /** Size, scale and random values of one render. */
@@ -44,7 +53,12 @@ export interface Frame extends Variation {
   /** Factors, normally 1. */
   zoom: number;
   lineWeight: number;
-  /** The part of the scene that is visible, in scene units. */
+  /** The turn of the drawing. The turn of a portrait image is not a part of it. */
+  rotation: Rotation;
+  /**
+   * The size of the visible part of the scene, in scene units. For a turned
+   * drawing, it is the size of the box around this part.
+   */
   visibleWidth: number;
   visibleHeight: number;
   seed: number;
@@ -75,8 +89,13 @@ function createVariation(random: Random): Variation {
   return { angleA, angleB, shift };
 }
 
+function createRotation(degrees: number): Rotation {
+  const angle = (degrees * Math.PI) / 180;
+  return { angle, cos: Math.cos(angle), sin: Math.sin(angle) };
+}
+
 /** The options of a render that a frame needs. */
-export interface FrameOptions extends ImageSize, ScaleSettings {
+export interface FrameOptions extends ImageSize, ViewSettings {
   seed: number;
   /** The numbers of the pattern that the user changed. */
   parameters?: Partial<ParameterValues>;
@@ -96,6 +115,8 @@ export function createFrame(
   const zoom = (options.zoom ?? 100) / 100;
   const lineWeight = (options.lineWeight ?? 100) / 100;
   const scale = Math.min(width / 1470, height / 900) * zoom;
+  const rotation = createRotation(options.rotation ?? 0);
+  const [cos, sin] = [Math.abs(rotation.cos), Math.abs(rotation.sin)];
   return {
     image,
     isPortrait,
@@ -104,11 +125,28 @@ export function createFrame(
     scale,
     zoom,
     lineWeight,
-    visibleWidth: width / scale,
-    visibleHeight: height / scale,
+    rotation,
+    visibleWidth: (width * cos + height * sin) / scale,
+    visibleHeight: (height * cos + width * sin) / scale,
     seed,
     random,
     parameters: completeParameters(model.parameters, options.parameters, seed),
     ...variation,
+  };
+}
+
+/**
+ * Gives functions that change a pixel to the point of the scene at its center.
+ * The pixel is in the image before the portrait turn.
+ */
+export function createPixelMap({ width, height, scale, rotation }: Frame) {
+  const { cos, sin } = rotation;
+  const right = (column: number) => column + 0.5 - width / 2;
+  const down = (row: number) => row + 0.5 - height / 2;
+  return {
+    xAt: (column: number, row: number) =>
+      sceneCenter.x + (right(column) * cos + down(row) * sin) / scale,
+    yAt: (column: number, row: number) =>
+      sceneCenter.y + (down(row) * cos - right(column) * sin) / scale,
   };
 }

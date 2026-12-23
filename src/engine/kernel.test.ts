@@ -109,6 +109,15 @@ test("bathymetry: the kernel and TypeScript have the same line weight", () => {
   }
 });
 
+test.each<ModelId>(["bathymetry", "clifford"])(
+  "%s: the kernel and TypeScript turn the drawing in the same way",
+  (id) => {
+    for (const rotation of [30, 90, -135])
+      for (const size of sizes)
+        assertSameLevels({ ...defaultOptions, id, rotation, ...size });
+  },
+);
+
 test("clifford: a zoom gives more orbits, and the jobs do not change a pixel", () => {
   const options: RenderOptions = {
     ...defaultOptions,

@@ -81,13 +81,15 @@ export const interference: DrawnModel = {
   ],
 
   draw(scene) {
-    const { context, zoom, visibleWidth, visibleHeight } = scene;
+    const { context, zoom, rotation, visibleWidth, visibleHeight } = scene;
     context.globalCompositeOperation = "source-over";
     // Two more columns on each side cover the edge of the image.
     const reach = Math.ceil(visibleWidth / 2 / COLUMN_SPACING) + 2;
-    // A smaller image shows a larger part of the scene above and below.
+    // A smaller or turned image shows a larger part of the scene above and below.
     const moreRows =
-      zoom < 1 ? Math.ceil((visibleHeight - 900) / 2 / ROW_SPACING) : 0;
+      zoom < 1 || rotation.angle !== 0
+        ? Math.max(0, Math.ceil((visibleHeight - 900) / 2 / ROW_SPACING))
+        : 0;
     for (let row = -moreRows; row < ROWS + moreRows; row++) {
       const rowShift = Math.abs(row % 2) * (COLUMN_SPACING / 2);
       for (let i = -reach; i < reach; i++) {

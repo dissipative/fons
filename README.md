@@ -1,6 +1,6 @@
 # Fons Studio
 
-Fons Studio is a generator of algorithmic desktop wallpapers. Choose one of 13 models, change its pattern, choose a palette, the colors, the glow of the background, the zoom, the line weight, a resolution and a seed, and save the result as a PNG of up to 8K UHD. The same parameters on the same machine always give the same image.
+Fons Studio is a generator of algorithmic desktop wallpapers. Choose one of 13 models, change its pattern, choose a palette, the colors, the glow of the background, the zoom, the line weight, the rotation, a resolution and a seed, and save the result as a PNG of up to 8K UHD. The same parameters on the same machine always give the same image.
 
 Try it in your browser: <https://dissipative.github.io/fons/>
 
@@ -48,6 +48,7 @@ curl -f 'http://127.0.0.1:8787/render?id=phase&palette=dark&seed=42&w=5120&h=288
 | `glow` | Optional. The strength of the background and its light, an integer from 0 to 200 percent. Normal: 100 |
 | `zoom` | Optional. The size of the drawing, an integer from 50 to 300 percent. Normal: 100 |
 | `weight` | Optional. The width of the lines, an integer from 25 to 400 percent. Normal: 100 |
+| `rotation` | Optional. The clockwise turn of the drawing, an integer from -180 to 180 degrees. Normal: 0 |
 
 Each model also has one or two parameters for its pattern. All of them are optional integers, and the server ignores the parameter of another model.
 
@@ -87,6 +88,7 @@ Fons Studio is for personal use on your own machine. It has no authentication an
 - Without `hue`, `range` and `saturation`, each model has its own colors. In the interface, these sliders then show "Auto". The palette `mono` ignores them.
 - With `glow=0`, the background is black, or white in the palette `light`. `glow` has no effect on `julia`, `bathymetry` and `interference`, because their pattern covers the background.
 - `zoom` makes the image larger around its center, and it also makes the lines thicker. `weight` changes only the lines. It has no effect on `vogel`, `clifford`, `julia`, `resonance` and `gray`, because they do not consist of lines.
+- `rotation` turns the drawing around the center of the image, and the image keeps its size. At 90 degrees, a landscape image cuts the top and the bottom of a wide drawing. A smaller `zoom` shows them. On the preview, two buttons turn the drawing by 90 degrees.
 - A change of resolution keeps the composition. The density of small details can change.
 - A portrait image turns the composition by 90 degrees.
 - On an iPhone, a page with HTTPS opens the share sheet of iOS in place of a download. There, you can save the PNG in Photos or in Files.

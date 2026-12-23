@@ -27,7 +27,18 @@ const sliders: Slider[] = [
   { name: "glow", label: "Glow", unit: "%", step: 5 },
   { name: "lineWeight", label: "Line weight", unit: "%", step: 5 },
   { name: "zoom", label: "Zoom", unit: "%", step: 5 },
+  { name: "rotation", label: "Rotation", unit: "°" },
 ];
+
+/** The track of the rotation, with marks at -90, 0 and 90 degrees. */
+const ROTATION_MARKS = [0.25, 0.5, 0.75]
+  .map((part) => {
+    // The center of the thumb stays 7px away from the ends of the track.
+    const position = `7px + (100% - 14px) * ${part}`;
+    const [start, end] = [`calc(${position} - 1px)`, `calc(${position} + 1px)`];
+    return `#4a4e52 ${start}, #a3a6a9 ${start} ${end}, #4a4e52 ${end}`;
+  })
+  .join();
 
 const NOT_ADJUSTED: Adjustments = Object.fromEntries(
   sliders.map(({ name }) => [name, undefined]),
@@ -40,10 +51,13 @@ export function AdjustmentSliders(props: AdjustmentSlidersProps) {
   const isAdjusted = sliders.some(({ name }) => settings[name] !== undefined);
   const automatic = { hue, ...automaticColors(palette), ...normalAdjustments };
   const normal: Adjustments = normalAdjustments;
-  const tracks = trackColors(settings.hue ?? hue);
+  const tracks: Partial<Record<keyof Adjustments, string>> = {
+    ...trackColors(settings.hue ?? hue),
+    rotation: ROTATION_MARKS,
+  };
 
   function isDisabled(name: keyof Adjustments) {
-    if (name === "zoom") return false;
+    if (name === "zoom" || name === "rotation") return false;
     if (name === "lineWeight") return !hasLines;
     if (name === "glow") return hidesBackground;
     return palette === "mono";
@@ -85,7 +99,7 @@ export function AdjustmentSliders(props: AdjustmentSlidersProps) {
 }
 
 /** What each color slider adds from left to right. */
-function trackColors(hue: number): Partial<Record<keyof Adjustments, string>> {
+function trackColors(hue: number) {
   const color = (angle: number, saturation = 65) =>
     `hsl(${angle} ${saturation}% 60%)`;
   const turn = (from: number, to: number) =>

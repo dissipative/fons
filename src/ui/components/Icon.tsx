@@ -9,6 +9,8 @@ const paths = {
   left: "M15 5l-7 7 7 7",
   right: "M9 5l7 7-7 7",
   link: "M10 14l4-4m-5 1 5-5a4 4 0 0 1 6 6l-3 3m-2-2-5 5a4 4 0 0 1-6-6l3-3",
+  rotateLeft: "M20 14a8 8 0 0 0-8-8H7m3-3L7 6l3 3M4 12h9v8H4z",
+  rotateRight: "M4 14a8 8 0 0 1 8-8h5m-3-3 3 3-3 3M11 12h9v8h-9z",
   swap: "M4 7h16l-4-4m4 14H4l4 4",
 };
 

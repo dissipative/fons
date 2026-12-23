@@ -1,4 +1,4 @@
-import { createFrame, type ImageSize, type ScaleSettings } from "./frame.ts";
+import { createFrame, type ImageSize, type ViewSettings } from "./frame.ts";
 import type { Kernel } from "./kernel.ts";
 import { paintLevels, type JobRange, type JobResult } from "./levels.ts";
 import { models, type ModelId } from "./models/index.ts";
@@ -11,7 +11,7 @@ import { createScene, type DrawingCanvas, type SceneOptions } from "./scene.ts";
  * empty for a model that cannot run in parallel.
  */
 export function splitIntoJobs(
-  options: ImageSize & ScaleSettings & { id: ModelId },
+  options: ImageSize & ViewSettings & { id: ModelId },
   threads: number,
 ): JobRange[] {
   const model = models[options.id];

@@ -22,7 +22,12 @@ export function App() {
       <Header onShare={share} />
       <main>
         <div class="main">
-          <Preview modelId={settings.id} options={options} />
+          <Preview
+            modelId={settings.id}
+            options={options}
+            rotation={settings.rotation ?? 0}
+            onRotate={(rotation) => change({ rotation: rotation || undefined })}
+          />
           <SettingsForm
             settings={settings}
             isExporting={isExporting}

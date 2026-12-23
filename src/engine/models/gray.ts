@@ -81,10 +81,10 @@ function levelColor(scene: Scene, level: number): Rgb {
   ]);
 }
 
-function grayLevels(cells: Float32Array, { visibleWidth, zoom }: Frame) {
+function grayLevels(cells: Float32Array, { width, scale, zoom }: Frame) {
   // An image that is narrower than 16:9 keeps the left margin of the original.
-  // The zoom does not move the pattern.
-  const normalWidth = visibleWidth * zoom;
+  // The zoom and the rotation do not move the pattern.
+  const normalWidth = (width / scale) * zoom;
   const left = Math.max(0, (GRID_WIDTH * CELL_SIZE - normalWidth) / 2);
 
   function sampleRow(row: number, column: number, t: number) {

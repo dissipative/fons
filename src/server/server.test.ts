@@ -49,6 +49,7 @@ test("rejects bad parameters, unknown paths and other methods", async () => {
   assert.equal(statusOf(await request(`${SMALL_IMAGE}&hue=360`)), 400);
   assert.equal(statusOf(await request(`${SMALL_IMAGE}&zoom=20`)), 400);
   assert.equal(statusOf(await request(`${SMALL_IMAGE}&glow=201`)), 400);
+  assert.equal(statusOf(await request(`${SMALL_IMAGE}&rotation=181`)), 400);
   assert.equal(statusOf(await request(`${SMALL_IMAGE}&lines=41`)), 400);
   assert.equal(statusOf(await request("//")), 400);
   assert.equal(statusOf(await request("/missing")), 404);
@@ -85,6 +86,21 @@ test("the settings of the pattern and the color change the PNG and its name", as
   const pngOf = (response: Buffer) =>
     response.subarray(response.indexOf("\r\n\r\n") + 4);
   assert.ok(!pngOf(adjusted).equals(pngOf(normal)));
+});
+
+test("the rotation changes the PNG and its name", async () => {
+  const [normal, turned] = [
+    await request(SMALL_IMAGE),
+    await request(`${SMALL_IMAGE}&rotation=-30`),
+  ];
+  assert.equal(statusOf(turned), 200);
+  assert.match(
+    turned.toString("latin1"),
+    /filename="Fons-phase-dark-rotation-30-42-320x320\.png"/,
+  );
+  const pngOf = (response: Buffer) =>
+    response.subarray(response.indexOf("\r\n\r\n") + 4);
+  assert.ok(!pngOf(turned).equals(pngOf(normal)));
 });
 
 test("a failed render gives status 500, and the next render works", async () => {

@@ -128,12 +128,21 @@ select:focus-visible {
   height: 100%;
   object-fit: contain;
 }
-.stage .expand {
+.stage-buttons {
   position: absolute;
   bottom: 14px;
   right: 14px;
+  display: flex;
+  /* The preview of a high image can be narrower than the three buttons. */
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.stage-buttons button {
   background: #101215aa;
   padding: 10px;
+  /* Fast touches turn the drawing, and must not zoom the page. */
+  touch-action: manipulation;
 }
 .stage:fullscreen {
   box-shadow: none;
@@ -157,13 +166,13 @@ html:has(.full-view) {
   scrollbar-gutter: auto;
 }
 /* Safari can use a touch near the bottom edge for its toolbar. */
-.stage .full-view .expand {
+.full-view .stage-buttons {
   top: 14px;
   bottom: auto;
 }
 .stage .full-view .status {
-  /* The button is at the right of the text. */
-  max-width: calc(100% - 82px);
+  /* The buttons are at the right of the text. */
+  max-width: calc(100% - 178px);
 }
 .workspace {
   display: flex;
@@ -500,9 +509,12 @@ svg {
   .brand svg {
     width: 29px;
   }
-  .stage .expand {
-    padding: 7px;
+  .stage-buttons {
     bottom: 8px;
     right: 8px;
+    gap: 6px;
+  }
+  .stage-buttons button {
+    padding: 7px;
   }
 }

@@ -9,6 +9,7 @@ import {
 import { showPixels } from "../rendering/pixels.ts";
 import { renderPixels } from "../rendering/render-image.ts";
 import { Icon } from "./Icon.tsx";
+import { RotateButtons } from "./RotateButtons.tsx";
 
 const PREVIEW_SIDE = 1700;
 /** A fast change of the settings starts only one render. */
@@ -19,9 +20,13 @@ interface PreviewProps {
   modelId: ModelId;
   /** Undefined while the settings are not valid. */
   options?: RenderOptions;
+  /** The current angle in degrees. */
+  rotation: number;
+  onRotate: (rotation: number) => void;
 }
 
-export function Preview({ modelId, options }: PreviewProps) {
+export function Preview(props: PreviewProps) {
+  const { modelId, options, rotation, onRotate } = props;
   const stage = useRef<HTMLDivElement>(null);
   const { canvas, status, ratio } = usePreviewImage(options);
   const { isFullView, toggleFullscreen } = useFullscreen(stage);
@@ -35,14 +40,16 @@ export function Preview({ modelId, options }: PreviewProps) {
           <div class="status" hidden={!status}>
             {status}
           </div>
-          <button
-            type="button"
-            class="expand"
-            title={isFullView ? "Close full screen" : "Full screen"}
-            onClick={toggleFullscreen}
-          >
-            <Icon name={isFullView ? "close" : "expand"} />
-          </button>
+          <div class="stage-buttons">
+            <RotateButtons rotation={rotation} onRotate={onRotate} />
+            <button
+              type="button"
+              title={isFullView ? "Close full screen" : "Full screen"}
+              onClick={toggleFullscreen}
+            >
+              <Icon name={isFullView ? "close" : "expand"} />
+            </button>
+          </div>
         </div>
       </div>
       <div class="row">

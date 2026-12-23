@@ -98,6 +98,8 @@ export function bathymetry(
   from: i32,
   to: i32,
   scale: f64,
+  turnCos: f64,
+  turnSin: f64,
   a: f64,
   b: f64,
   lineWidth: f64,
@@ -113,14 +115,20 @@ export function bathymetry(
   );
   const strength = all(Math.min(1, (scale * lineWidth) / 0.55));
   for (let j = from; j < to; j++) {
-    const y = all(((<f64>j + 0.5 - <f64>h / 2) / scale - 0.16) / 430);
-    const fadeY = mul(all(-0.28), mul(y, y));
+    const down = <f64>j + 0.5 - <f64>h / 2;
     for (let i = 0; i < w; i += 2) {
-      const column = f64x2(<f64>i + 0.5, <f64>i + 1.5);
+      const right = sub(f64x2(<f64>i + 0.5, <f64>i + 1.5), all(<f64>w / 2));
+      const turnedX = add(mul(right, all(turnCos)), all(down * turnSin));
+      const turnedY = sub(all(down * turnCos), mul(right, all(turnSin)));
       const x = f64x2.div(
-        add(f64x2.div(sub(column, all(<f64>w / 2)), all(scale)), all(119.84)),
+        add(f64x2.div(turnedX, all(scale)), all(119.84)),
         all(430),
       );
+      const y = f64x2.div(
+        sub(f64x2.div(turnedY, all(scale)), all(0.16)),
+        all(430),
+      );
+      const fadeY = mul(all(-0.28), mul(y, y));
       const F = relief(x, y, va, vb, vf);
       const dx = sub(relief(add(x, step), y, va, vb, vf), F);
       const dy = sub(relief(x, add(y, step), va, vb, vf), F);
@@ -162,6 +170,8 @@ export function clifford(
   w: i32,
   h: i32,
   scale: f64,
+  turnCos: f64,
+  turnSin: f64,
   u: f64,
   v: f64,
   pair: i32,
@@ -177,8 +187,10 @@ export function clifford(
     x = X;
     const px = mul(sub(mul(x, all(241)), all(110)), all(scale));
     const py = mul(sub(all(17), mul(y, all(241))), all(scale));
-    const column = f64x2.floor(add(all(<f64>w / 2), px));
-    const row = f64x2.floor(add(all(<f64>h / 2), py));
+    const right = sub(mul(px, all(turnCos)), mul(py, all(turnSin)));
+    const down = add(mul(py, all(turnCos)), mul(px, all(turnSin)));
+    const column = f64x2.floor(add(all(<f64>w / 2), right));
+    const row = f64x2.floor(add(all(<f64>h / 2), down));
     count(w, h, f64x2.extract_lane(column, 0), f64x2.extract_lane(row, 0));
     count(w, h, f64x2.extract_lane(column, 1), f64x2.extract_lane(row, 1));
   }

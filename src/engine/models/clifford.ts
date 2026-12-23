@@ -77,12 +77,13 @@ function countHits(
   const [shapeU, shapeV] = SHAPES[frame.parameters.shape - 1];
   const u = shapeU + 0.025 * sine(angleA);
   const v = shapeV + 0.03 * sine(angleB);
-  const { width, height, scale } = frame;
+  const { width, height, scale, rotation } = frame;
+  const { cos, sin } = rotation;
   const { from, to } = orbitPairs;
   if (kernel) {
     const hits = reserveResults(kernel, width * height).fill(0);
     for (let pair = from; pair < to; pair++) {
-      kernel.clifford(width, height, scale, u, v, pair);
+      kernel.clifford(width, height, scale, cos, sin, u, v, pair);
     }
     return hits.slice();
   }
@@ -96,19 +97,22 @@ function countHits(
 /** `clifford` in assembly/kernel.ts has the same formula for two orbits. */
 function addOrbit(
   hits: JobResult,
-  { width, height, scale }: Frame,
+  { width, height, scale, rotation }: Frame,
   orbit: number,
   u: number,
   v: number,
 ) {
+  const { cos, sin } = rotation;
   let x = 0.1 + 0.05 * orbit;
   let y = 0.3;
   for (let i = 0; i < width * height; i++) {
     const nextX = sine(-u * y) + cosine(-u * x);
     y = sine(v * x) + 0.7 * cosine(v * y);
     x = nextX;
-    const column = Math.floor(width / 2 + (x * 241 - 110) * scale);
-    const row = Math.floor(height / 2 + (17 - y * 241) * scale);
+    const px = (x * 241 - 110) * scale;
+    const py = (17 - y * 241) * scale;
+    const column = Math.floor(width / 2 + (px * cos - py * sin));
+    const row = Math.floor(height / 2 + (py * cos + px * sin));
     if (column < 0 || column >= width || row < 0 || row >= height) continue;
     const pixel = row * width + column;
     if (hits[pixel] < MAX_COUNT) hits[pixel]++;

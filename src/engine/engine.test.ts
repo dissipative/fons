@@ -53,6 +53,9 @@ test("accepts only supported options", () => {
     { lineWeight: 401 },
     { glow: -1 },
     { glow: 201 },
+    { rotation: -181 },
+    { rotation: 181 },
+    { rotation: 0.5 },
     { lineWeight: 100.5 },
   ]) {
     const options = { ...defaultOptions, ...changes };
@@ -68,6 +71,7 @@ test("accepts the limits of each adjustment", () => {
     ["glow", 0, 200],
     ["zoom", 50, 300],
     ["lineWeight", 25, 400],
+    ["rotation", -180, 180],
   ] as const) {
     for (const value of [min, max]) {
       const checked = checkOptions({ ...defaultOptions, [name]: value });
@@ -104,6 +108,22 @@ test("a query and a file name have the settings in percent, except 100", () => {
   );
   const normal = parseQuery(`${query}&glow=100&zoom=100&weight=100`);
   assert.deepEqual(normal, parseQuery(query));
+});
+
+test("a query and a file name have the rotation, except 0", () => {
+  const query = "id=hopf&palette=light&seed=7&w=1920&h=1080";
+  const turned = parseQuery(`${query}&rotation=-90`);
+  assert.equal(turned?.rotation, -90);
+  assert.equal(formatQuery(turned), `${query}&rotation=-90`);
+  assert.equal(
+    pngFileName(turned),
+    "Fons-hopf-light-rotation-90-7-1920x1080.png",
+  );
+  for (const zero of ["0", "-0"])
+    assert.deepEqual(
+      parseQuery(`${query}&rotation=${zero}`),
+      parseQuery(query),
+    );
 });
 
 test("a query and a file name have only the color settings that are set", () => {
@@ -148,6 +168,8 @@ test.each([
   "id=julia&palette=mono&seed=1&w=1320&h=2868&weight=x",
   "id=julia&palette=mono&seed=1&w=1320&h=2868&glow=",
   "id=julia&palette=mono&seed=1&w=1320&h=2868&glow=201",
+  "id=julia&palette=mono&seed=1&w=1320&h=2868&rotation=",
+  "id=julia&palette=mono&seed=1&w=1320&h=2868&rotation=181",
 ])("rejects the query '%s'", (query) => {
   assert.equal(parseQuery(query), undefined);
 });

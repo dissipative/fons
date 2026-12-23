@@ -279,6 +279,63 @@ test("the line weight has no use for a model without lines", async () => {
   assert.match(await linkOfPage(), /&weight=50$/);
 });
 
+test("the slider and the two buttons turn the drawing", async () => {
+  await openPage(`${DEFAULT_LINK}&rotation=30`);
+  const slider = () => find<HTMLInputElement>("#rotation").value;
+  const text = () => find('output[for="rotation"]').textContent;
+  const { calls } = vi.mocked(renderPixels).mock;
+  assert.deepEqual([slider(), text()], ["30", "30°"]);
+
+  for (const [name, angle] of [
+    ["Rotate right 90°", 120],
+    ["Rotate right 90°", -150],
+    ["Rotate right 90°", -60],
+    ["Rotate left 90°", -150],
+    ["Rotate left 90°", 120],
+  ] as const) {
+    await click(name);
+    assert.deepEqual([slider(), text()], [`${angle}`, `${angle}°`]);
+    assert.equal(await linkOfPage(), `${DEFAULT_LINK}&rotation=${angle}`);
+    assert.equal(calls.at(-1)?.[0].rotation, angle);
+  }
+
+  await enter("#rotation", "-180");
+  assert.equal(await linkOfPage(), `${DEFAULT_LINK}&rotation=-180`);
+  await click("Rotate left 90°");
+  await click("Rotate right 90°");
+  assert.equal(slider(), "180");
+  for (const angle of ["90", "0", "-90", "180"]) {
+    await click("Rotate left 90°");
+    assert.equal(slider(), angle);
+  }
+});
+
+test("a rotation of 0 is the normal value", async () => {
+  await openPage();
+  assert.equal(button("Reset adjustments").disabled, true);
+  await click("Rotate left 90°");
+  assert.equal(button("Reset adjustments").disabled, false);
+  await click("Rotate right 90°");
+  assert.equal(button("Reset adjustments").disabled, true);
+  assert.equal(await linkOfPage(), DEFAULT_LINK);
+
+  await enter("#rotation", "45");
+  await click("Reset adjustments");
+  assert.equal(await linkOfPage(), DEFAULT_LINK);
+  assert.equal(find('output[for="rotation"]').textContent, "0°");
+  assert.equal(vi.mocked(renderPixels).mock.lastCall?.[0].rotation, undefined);
+});
+
+test("the full view has the buttons for the rotation", async () => {
+  await openPage(JULIA_LINK);
+  await click("Full screen");
+  assert.ok(find(".full-view").contains(button("Rotate right 90°")));
+  await click("Rotate right 90°");
+  assert.equal(await linkOfPage(), `${JULIA_LINK}&rotation=90`);
+  assert.equal(isFullView(), true);
+  assert.equal(find<HTMLInputElement>("#rotation").disabled, false);
+});
+
 test("the automatic sliders show the colors of the model and the palette", async () => {
   await openPage();
   const valueOf = (name: string) => find<HTMLInputElement>(`#${name}`).value;
@@ -336,7 +393,7 @@ test("a bad value does not stop the link of the valid change before it", async (
 });
 
 test("the main reset keeps the model, and resets everything else", async () => {
-  const settings = "loops=5&tube=60&hue=220&zoom=150&weight=50";
+  const settings = "loops=5&tube=60&hue=220&zoom=150&weight=50&rotation=9";
   await openPage(`#id=trefoil&palette=light&seed=7&w=1000&h=1080&${settings}`);
   await enter('[aria-label="Width"]', "");
   await click("Reset");

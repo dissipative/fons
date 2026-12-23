@@ -14,6 +14,7 @@ const adjustmentNames: [name: string, setting: keyof Adjustments][] = [
   ["glow", "glow"],
   ["zoom", "zoom"],
   ["weight", "lineWeight"],
+  ["rotation", "rotation"],
 ];
 
 /** The parameters and the adjustments that are set, with their names in a link. */

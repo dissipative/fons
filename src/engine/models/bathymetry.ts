@@ -75,7 +75,7 @@ function computeWithKernel(
   rows: JobRange,
   kernel: Kernel,
 ): Levels {
-  const { width, height, scale, lineWeight, parameters } = frame;
+  const { width, height, scale, rotation, lineWeight, parameters } = frame;
   const { angleA, angleB } = differenceFromOriginal(frame);
   const { from, to } = rows;
   const results = reserveResults(kernel, width * (to - from));
@@ -86,6 +86,8 @@ function computeWithKernel(
     from,
     to,
     scale,
+    rotation.cos,
+    rotation.sin,
     angleA,
     angleB,
     lineWidth,

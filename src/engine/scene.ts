@@ -160,14 +160,15 @@ export function fadeBackground({ palette, glow }: Scene, color: Rgb): Rgb {
 
 /** Fills the image, and moves the context to scene units. */
 function paintBackground(scene: Scene, background?: Background) {
-  const { context, image, isPortrait, scale, glow, rgb, ink, adjust } = scene;
+  const { context, image, scale, glow, rgb, ink, adjust } = scene;
   context.setTransform(1, 0, 0, 1, 0, 0);
   const color = background ? adjust(background.color) : rgb(0.5, 0.014);
   context.fillStyle = toCss(fadeBackground(scene, color), 1);
   context.fillRect(0, 0, image.width, image.height);
 
   context.translate(image.width / 2, image.height / 2);
-  if (isPortrait) context.rotate(Math.PI / 2);
+  const turn = scene.rotation.angle + (scene.isPortrait ? Math.PI / 2 : 0);
+  if (turn !== 0) context.rotate(turn);
   context.scale(scale, scale);
   context.translate(-sceneCenter.x, -sceneCenter.y);
 
