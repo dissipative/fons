@@ -11,6 +11,7 @@ const adjustmentNames: [name: string, setting: keyof Adjustments][] = [
   ["hue", "hue"],
   ["range", "hueRange"],
   ["saturation", "saturation"],
+  ["glow", "glow"],
   ["zoom", "zoom"],
   ["weight", "lineWeight"],
 ];

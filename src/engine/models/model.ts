@@ -11,6 +11,8 @@ interface ModelInfo {
   hue: number;
   /** The model consists of lines, so the line weight changes it. */
   hasLines?: boolean;
+  /** The model covers the background, so the glow does not change it. */
+  hidesBackground?: boolean;
   /** The numbers of the pattern that the user can change. */
   parameters: ModelParameter[];
   /** The background of the original image, for the dark palette. */

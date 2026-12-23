@@ -6,7 +6,7 @@ export {
   checkOptions,
   defaultOptions,
   limits,
-  normalScale,
+  normalAdjustments,
   palettes,
   type Adjustments,
   type Palette,

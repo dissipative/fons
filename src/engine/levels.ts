@@ -1,6 +1,6 @@
 import type { Rgb } from "./colors.ts";
 import { sceneCenter, type Frame } from "./frame.ts";
-import type { Scene } from "./scene.ts";
+import { fadeBackground, HALO_CONTRAST, type Scene } from "./scene.ts";
 
 /** The levels of some rows, or for Clifford the number of hits of each pixel. */
 export type JobResult = Uint16Array<ArrayBuffer>;
@@ -74,8 +74,23 @@ export interface SoftLight {
 /** How a model changes its levels to colors. */
 export interface LevelStyle {
   levelColor(scene: Scene, level: number): Rgb;
-  /** Only for the dark palette. */
+  /**
+   * The light of the dark palette. In the other palettes, only a strong glow
+   * gives light at the same place.
+   */
   darkLight?: SoftLight;
+}
+
+/** What the light adds to a pixel at its center. */
+function lightColor(scene: Scene, light: SoftLight): Rgb {
+  const { palette, glow, adjust, rgb } = scene;
+  if (palette === "dark")
+    return adjust(light.color).map((value) => value * glow) as Rgb;
+  const strength = Math.max(0, glow - 1);
+  const background = rgb(0.5, 0.014);
+  return rgb(0.28, HALO_CONTRAST).map(
+    (value, channel) => (value - background[channel]) * strength,
+  ) as Rgb;
 }
 
 /** Colors each pixel from its level. */
@@ -86,11 +101,13 @@ export function paintLevels(
 ) {
   const { context, image, isPortrait, width, height } = scene;
   const colors = new Array<Rgb | undefined>(LEVEL_VALUES);
-  const light = scene.palette === "dark" ? darkLight : undefined;
-  const [lightRed, lightGreen, lightBlue] = light
-    ? scene.adjust(light.color)
+  const [lightRed, lightGreen, lightBlue] = darkLight
+    ? lightColor(scene, darkLight)
     : [0, 0, 0];
-  const { columns, rows } = lightStrength(scene, light);
+  const { columns, rows } = lightStrength(scene, darkLight);
+  const fade = darkLight ? fadeOf(scene, levelColor(scene, 0)) : [0, 0, 0];
+  const colorOf = (level: number) =>
+    levelColor(scene, level).map((value, i) => value + fade[i]) as Rgb;
   const imageData = context.createImageData(image.width, image.height);
   const { data } = imageData;
   for (let row = 0; row < height; row++) {
@@ -99,7 +116,7 @@ export function paintLevels(
         ? column * image.width + height - 1 - row
         : row * image.width + column;
       const level = levels[row * width + column];
-      const [red, green, blue] = (colors[level] ??= levelColor(scene, level));
+      const [red, green, blue] = (colors[level] ??= colorOf(level));
       const strength = columns[column] * rows[row];
       data[4 * pixel] = red + lightRed * strength;
       data[4 * pixel + 1] = green + lightGreen * strength;
@@ -108,6 +125,12 @@ export function paintLevels(
     }
   }
   context.putImageData(imageData, 0, 0);
+}
+
+/** What a weak glow adds to each pixel, so the background fades. */
+function fadeOf(scene: Scene, background: Rgb) {
+  const faded = fadeBackground(scene, background);
+  return faded.map((value, channel) => value - background[channel]);
 }
 
 /** The strength of the light at a pixel is `columns[column] * rows[row]`. */

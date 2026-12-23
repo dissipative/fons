@@ -2,7 +2,7 @@ import {
   automaticColors,
   limits,
   models,
-  normalScale,
+  normalAdjustments,
   type Adjustments,
 } from "../../engine/index.ts";
 import type { Settings } from "../hooks/useSettings.ts";
@@ -24,6 +24,7 @@ const sliders: Slider[] = [
   { name: "hue", label: "Hue", unit: "°" },
   { name: "hueRange", label: "Color range", unit: "°" },
   { name: "saturation", label: "Saturation", unit: "%" },
+  { name: "glow", label: "Glow", unit: "%", step: 5 },
   { name: "lineWeight", label: "Line weight", unit: "%", step: 5 },
   { name: "zoom", label: "Zoom", unit: "%", step: 5 },
 ];
@@ -35,15 +36,17 @@ const NOT_ADJUSTED: Adjustments = Object.fromEntries(
 export function AdjustmentSliders(props: AdjustmentSlidersProps) {
   const { settings, onChange } = props;
   const { id, palette } = settings;
-  const { hue, hasLines } = models[id];
+  const { hue, hasLines, hidesBackground } = models[id];
   const isAdjusted = sliders.some(({ name }) => settings[name] !== undefined);
-  const automatic = { hue, ...automaticColors(palette), ...normalScale };
-  const normal: Adjustments = normalScale;
+  const automatic = { hue, ...automaticColors(palette), ...normalAdjustments };
+  const normal: Adjustments = normalAdjustments;
   const tracks = trackColors(settings.hue ?? hue);
 
   function isDisabled(name: keyof Adjustments) {
     if (name === "zoom") return false;
-    return name === "lineWeight" ? !hasLines : palette === "mono";
+    if (name === "lineWeight") return !hasLines;
+    if (name === "glow") return hidesBackground;
+    return palette === "mono";
   }
 
   return (

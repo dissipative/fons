@@ -244,6 +244,25 @@ test("the zoom and the line weight change the link, except the normal value", as
   assert.equal(button("Reset adjustments").disabled, true);
 });
 
+test("the glow changes the link, and has no use for a covered background", async () => {
+  await openPage();
+  const glow = () => find<HTMLInputElement>("#glow");
+  assert.equal(find('output[for="glow"]').textContent, "100%");
+  await enter("#glow", "0");
+  assert.equal(find('output[for="glow"]').textContent, "0%");
+  assert.equal(await linkOfPage(), `${DEFAULT_LINK}&glow=0`);
+  await click("Mono");
+  assert.equal(glow().disabled, false);
+  for (const name of ["Julia", "Bathymetry", "Interference"]) {
+    await click(name);
+    assert.equal(glow().disabled, true, name);
+  }
+  await click("Clifford");
+  assert.equal(glow().disabled, false);
+  await click("Reset adjustments");
+  assert.ok(!(await linkOfPage()).includes("glow"));
+});
+
 test("the line weight has no use for a model without lines", async () => {
   await openPage(`${DEFAULT_LINK}&weight=50`);
   assert.equal(find<HTMLInputElement>("#lineWeight").disabled, false);

@@ -61,6 +61,9 @@ export interface CurveStyle {
   fill?: string;
 }
 
+/** The contrast of the light at its center. */
+export const HALO_CONTRAST = 0.115;
+
 /** Light that fades to nothing at `radius`, in scene units. */
 interface Glow {
   x: number;
@@ -77,6 +80,8 @@ export interface Background {
 
 export interface Scene extends Frame, Colors {
   palette: Palette;
+  /** The strength of the background and its light. Normally 1. */
+  glow: number;
   context: DrawingContext;
   /** Draws a line through the points for `t` from 0 to 1. */
   drawCurve(style: CurveStyle, pointAt: (t: number) => Point): void;
@@ -88,6 +93,7 @@ export type SceneOptions = Omit<RenderOptions, keyof ImageSize>;
 interface SceneModel {
   /** The main color of the model, in degrees. */
   hue: number;
+  hidesBackground?: boolean;
   /** Replaces the background of the dark palette. */
   darkBackground?: Background;
   parameters: ModelParameter[];
@@ -109,6 +115,9 @@ export function createScene(
     ...frame,
     ...colors,
     palette,
+    // A covered background is still visible at the edges of the columns of
+    // Interference, so the glow must not change it.
+    glow: model.hidesBackground ? 1 : (options.glow ?? 100) / 100,
     context,
     drawCurve(style, pointAt) {
       const lineWidth = style.lineWidth * frame.lineWeight;
@@ -139,13 +148,22 @@ function drawCurve(
   context.stroke();
 }
 
+/**
+ * The background color for a weak glow. At 0 it is black, or white in the light
+ * palette.
+ */
+export function fadeBackground({ palette, glow }: Scene, color: Rgb): Rgb {
+  const end = palette === "light" ? 255 : 0;
+  const strength = Math.min(1, glow);
+  return color.map((value) => end + (value - end) * strength) as Rgb;
+}
+
 /** Fills the image, and moves the context to scene units. */
 function paintBackground(scene: Scene, background?: Background) {
-  const { context, image, isPortrait, scale, ink, adjust } = scene;
+  const { context, image, isPortrait, scale, glow, rgb, ink, adjust } = scene;
   context.setTransform(1, 0, 0, 1, 0, 0);
-  context.fillStyle = background
-    ? toCss(adjust(background.color), 1)
-    : ink(0.5, 0.014);
+  const color = background ? adjust(background.color) : rgb(0.5, 0.014);
+  context.fillStyle = toCss(fadeBackground(scene, color), 1);
   context.fillRect(0, 0, image.width, image.height);
 
   context.translate(image.width / 2, image.height / 2);
@@ -154,19 +172,21 @@ function paintBackground(scene: Scene, background?: Background) {
   context.translate(-sceneCenter.x, -sceneCenter.y);
 
   if (background) {
-    for (const glow of background.glows) paintGlow(scene, glow);
+    for (const light of background.glows) paintGlow(scene, light);
     return;
   }
   const halo = context.createRadialGradient(705, 440, 10, 705, 440, 850);
-  halo.addColorStop(0, ink(0.28, 0.115));
-  halo.addColorStop(1, ink(0.68, 0.006));
+  // A weak glow is transparent, and a strong one has more contrast.
+  const alpha = Math.min(1, glow);
+  halo.addColorStop(0, ink(0.28, HALO_CONTRAST * Math.max(1, glow), alpha));
+  halo.addColorStop(1, ink(0.68, 0.006, alpha));
   fillVisiblePart(scene, halo);
 }
 
 function paintGlow(scene: Scene, { x, y, radius, color, opacity }: Glow) {
   const light = scene.context.createRadialGradient(x, y, 0, x, y, radius);
   const adjusted = scene.adjust(color);
-  light.addColorStop(0, toCss(adjusted, opacity));
+  light.addColorStop(0, toCss(adjusted, Math.min(1, opacity * scene.glow)));
   light.addColorStop(1, toCss(adjusted, 0));
   fillVisiblePart(scene, light);
 }

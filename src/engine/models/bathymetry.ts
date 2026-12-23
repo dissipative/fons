@@ -30,6 +30,7 @@ export const bathymetry: ParallelModel = {
   name: "Bathymetry",
   description: "Relief contours",
   hue: 231,
+  hidesBackground: true,
   hasLines: true,
   parameters: [
     {

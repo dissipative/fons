@@ -16,13 +16,17 @@ export const limits = {
   saturation: { min: 0, max: 100 },
   zoom: { min: 50, max: 300 },
   lineWeight: { min: 25, max: 400 },
+  glow: { min: 0, max: 200 },
 };
 
 /** The settings that change the look of a model. Each one is optional. */
-export interface Adjustments extends ColorSettings, ScaleSettings {}
+export interface Adjustments extends ColorSettings, ScaleSettings {
+  /** The strength of the background and its light, in percent. */
+  glow?: number;
+}
 
 /** The other adjustments have a different normal value in each model. */
-export const normalScale = { zoom: 100, lineWeight: 100 };
+export const normalAdjustments = { zoom: 100, lineWeight: 100, glow: 100 };
 
 export interface RenderOptions extends Adjustments {
   id: ModelId;
@@ -76,11 +80,12 @@ function isValidSize(width: number, height: number) {
 /** Gives only the settings that change the image. A bad value gives undefined. */
 function checkAdjustments(settings: Adjustments): Adjustments | undefined {
   const checked: Adjustments = {};
-  const normal: Adjustments = normalScale;
+  const normal: Adjustments = normalAdjustments;
   for (const name of [
     "hue",
     "hueRange",
     "saturation",
+    "glow",
     "zoom",
     "lineWeight",
   ] as const) {

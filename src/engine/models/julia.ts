@@ -34,6 +34,7 @@ export const julia: ParallelModel = {
   name: "Julia",
   description: "Julia set",
   hue: 350,
+  hidesBackground: true,
   parameters: [shapeParameter(SHAPES.length)],
 
   countUnits: ({ height }) => height,

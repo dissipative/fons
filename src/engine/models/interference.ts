@@ -73,6 +73,7 @@ export const interference: DrawnModel = {
   name: "Interference",
   description: "Lattice interference",
   hue: 179,
+  hidesBackground: true,
   hasLines: true,
   parameters: [
     percentParameter("wavelength", "Wavelength", [30, 400]),

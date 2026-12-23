@@ -51,10 +51,28 @@ test("accepts only supported options", () => {
     { zoom: 301 },
     { lineWeight: 24 },
     { lineWeight: 401 },
+    { glow: -1 },
+    { glow: 201 },
     { lineWeight: 100.5 },
   ]) {
     const options = { ...defaultOptions, ...changes };
     assert.equal(checkOptions(options), undefined, JSON.stringify(changes));
+  }
+});
+
+test("accepts the limits of each adjustment", () => {
+  for (const [name, min, max] of [
+    ["hue", 0, 359],
+    ["hueRange", 0, 360],
+    ["saturation", 0, 100],
+    ["glow", 0, 200],
+    ["zoom", 50, 300],
+    ["lineWeight", 25, 400],
+  ] as const) {
+    for (const value of [min, max]) {
+      const checked = checkOptions({ ...defaultOptions, [name]: value });
+      assert.equal(checked?.[name], value, `${name}: ${value}`);
+    }
   }
 });
 
@@ -72,17 +90,19 @@ test("a query keeps its format, so old links open the same image", () => {
   assert.equal(pngFileName(options), "Fons-julia-mono-0-1320x2868.png");
 });
 
-test("a query and a file name have the zoom and the line weight, except 100", () => {
+test("a query and a file name have the settings in percent, except 100", () => {
   const query = "id=hopf&palette=light&seed=7&w=1920&h=1080";
-  const changed = parseQuery(`${query}&zoom=300&weight=25`);
+  const settings = "glow=0&zoom=300&weight=25";
+  const changed = parseQuery(`${query}&${settings}`);
   assert.ok(changed);
-  assert.deepEqual([changed.zoom, changed.lineWeight], [300, 25]);
-  assert.equal(formatQuery(changed), `${query}&zoom=300&weight=25`);
+  const { glow, zoom, lineWeight } = changed;
+  assert.deepEqual([glow, zoom, lineWeight], [0, 300, 25]);
+  assert.equal(formatQuery(changed), `${query}&${settings}`);
   assert.equal(
     pngFileName(changed),
-    "Fons-hopf-light-zoom300-weight25-7-1920x1080.png",
+    "Fons-hopf-light-glow0-zoom300-weight25-7-1920x1080.png",
   );
-  const normal = parseQuery(`${query}&zoom=100&weight=100`);
+  const normal = parseQuery(`${query}&glow=100&zoom=100&weight=100`);
   assert.deepEqual(normal, parseQuery(query));
 });
 
@@ -126,6 +146,8 @@ test.each([
   "id=julia&palette=mono&seed=1&w=1320&h=2868&zoom=",
   "id=julia&palette=mono&seed=1&w=1320&h=2868&zoom=301",
   "id=julia&palette=mono&seed=1&w=1320&h=2868&weight=x",
+  "id=julia&palette=mono&seed=1&w=1320&h=2868&glow=",
+  "id=julia&palette=mono&seed=1&w=1320&h=2868&glow=201",
 ])("rejects the query '%s'", (query) => {
   assert.equal(parseQuery(query), undefined);
 });

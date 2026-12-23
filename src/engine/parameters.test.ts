@@ -30,9 +30,10 @@ test("each model has one or two parameters with good limits and names", () => {
       saturation: 1,
       zoom: 50,
       lineWeight: 50,
+      glow: 50,
     }),
   );
-  assert.equal(otherNames.size, 10);
+  assert.equal(otherNames.size, 11);
   for (const id of modelIds) {
     const { parameters } = models[id];
     assert.ok(parameters.length === 1 || parameters.length === 2, id);
