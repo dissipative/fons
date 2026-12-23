@@ -101,29 +101,38 @@ function usePreviewImage(options?: RenderOptions) {
   const [status, setStatus] = useState<string>();
   /** The width of the shown image divided by its height. */
   const [ratio, setRatio] = useState(options ? ratioOf(options) : 16 / 9);
+  /** Ends when the last render does not use the processor. */
+  const lastRender = useRef<Promise<unknown>>(Promise.resolve());
 
   useEffect(() => {
     if (!options) return setStatus(SIZE_HINT);
     setStatus("Rendering…");
-    let isOutdated = false;
+    const change = new AbortController();
+    const { signal } = change;
 
     async function update(options: RenderOptions) {
+      // One render at a time. After fast changes, only the newest one starts.
+      await lastRender.current;
+      if (signal.aborted) return;
+      const render = renderPixels(fitPreview(options), signal);
+      lastRender.current = render.catch(() => {});
       try {
-        const pixels = await renderPixels(fitPreview(options));
-        if (isOutdated) return;
+        const pixels = await render;
+        if (signal.aborted) return;
         if (canvas.current) showPixels(canvas.current, pixels);
         setRatio(ratioOf(pixels));
         setStatus(undefined);
       } catch (error) {
+        if (signal.aborted) return;
         console.error(error);
-        if (!isOutdated) setStatus("Render failed");
+        setStatus("Render failed");
       }
     }
 
     const timer = setTimeout(update, RENDER_DELAY_MS, options);
     return () => {
-      isOutdated = true;
       clearTimeout(timer);
+      change.abort();
     };
   }, [options]);
 

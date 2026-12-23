@@ -67,6 +67,11 @@ function drawExpected(options: RenderOptions) {
     .data;
 }
 
+/** `deepEqual` can use all the memory to describe the difference of two images. */
+function assertSamePixels(a: Uint8ClampedArray, b: Uint8ClampedArray) {
+  assert.ok(Buffer.from(a).equals(Buffer.from(b)), "A pixel is different");
+}
+
 /** The test DOM has no canvas. The page draws on this one if a worker fails. */
 function usePageCanvas() {
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -106,7 +111,7 @@ test("a worker stops after an error, and the page draws the image", async () => 
   setReply((worker) => worker.onerror?.(new Error("no memory")));
   const pixels = await renderPixels(OPTIONS);
   assert.deepEqual([pixels.width, pixels.height], [320, 180]);
-  assert.deepEqual(pixels.data, drawExpected(OPTIONS));
+  assertSamePixels(pixels.data, drawExpected(OPTIONS));
   assert.equal(state.workers.length, 1);
   assert.equal(countAlive(), 0);
 });
@@ -121,6 +126,74 @@ test("a silent worker stops after 90 seconds, and the page draws", async () => {
   await vi.advanceTimersByTimeAsync(1);
   assert.equal(countAlive(), 0);
   assert.equal((await result).width, 320);
+});
+
+test("after an abort, the running workers end, and no new one starts", async () => {
+  const createElement = vi.spyOn(document, "createElement");
+  const log = vi.spyOn(console, "error");
+  const answers: (() => void)[] = [];
+  setReply((worker, { task }) => {
+    assert.equal(task, "compute");
+    answers.push(() => worker.onmessage?.({ data: new Uint16Array(1) }));
+  });
+  const change = new AbortController();
+  let hasEnded = false;
+  const render = renderPixels(PARALLEL, change.signal).finally(() => {
+    hasEnded = true;
+  });
+  const reason = assert.rejects(render, { name: "AbortError" });
+  assert.ok(answers.length > 1);
+  change.abort();
+  for (const [i, answer] of answers.entries()) {
+    await new Promise(setImmediate);
+    assert.equal(countAlive(), answers.length - i);
+    assert.equal(hasEnded, false, "A worker still uses the processor");
+    answer();
+  }
+  await reason;
+  assert.equal(countAlive(), 0);
+  assert.equal(state.workers.length, answers.length);
+  assert.equal(createElement.mock.calls.length, 0);
+  assert.equal(log.mock.calls.length, 0);
+});
+
+test.each([OPTIONS, PARALLEL])(
+  "$id: a worker that does not end after an abort stops after 2 seconds",
+  async (options) => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    setReply(() => {});
+    const change = new AbortController();
+    const reason = assert.rejects(renderPixels(options, change.signal), {
+      name: "AbortError",
+    });
+    await vi.advanceTimersByTimeAsync(5000);
+    const started = countAlive();
+    assert.ok(started > 0);
+    change.abort();
+    await vi.advanceTimersByTimeAsync(1999);
+    assert.equal(countAlive(), started);
+    await vi.advanceTimersByTimeAsync(1);
+    await reason;
+    assert.equal(countAlive(), 0);
+    assert.equal(vi.getTimerCount(), 0);
+  },
+);
+
+test("an abort after the end starts no timer", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  setReply((worker) => worker.onmessage?.({ data: new Uint16Array(1) }));
+  const change = new AbortController();
+  await renderPixels(PARALLEL, change.signal);
+  change.abort();
+  assert.equal(vi.getTimerCount(), 0);
+});
+
+test("an abort before the start uses no worker", async () => {
+  setReply(assert.fail);
+  await assert.rejects(renderPixels(PARALLEL, AbortSignal.abort()), {
+    name: "AbortError",
+  });
+  assert.equal(state.workers.length, 0);
 });
 
 test("the worker sends pixels in plain memory", async () => {
@@ -141,7 +214,7 @@ test("the worker sends pixels in plain memory", async () => {
   window.onmessage?.(new MessageEvent("message", { data }));
   await vi.waitFor(() => assert.equal(answer.mock.calls.length, 1));
   const [pixels, { transfer }] = answer.mock.calls[0];
-  assert.deepEqual(pixels.data, drawExpected(OPTIONS));
+  assertSamePixels(pixels.data, drawExpected(OPTIONS));
   assert.deepEqual(transfer, [pixels.data.buffer]);
   assert.ok(transfer[0] instanceof ArrayBuffer);
 });

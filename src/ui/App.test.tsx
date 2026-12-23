@@ -398,6 +398,54 @@ test("the preview is small, and a fast change starts one render", async () => {
   assert.equal(find(".status").hidden, true);
 });
 
+test("only the newest render starts, after the end of the old one", async () => {
+  const putImageData = vi.fn();
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+    putImageData,
+  } as unknown as null);
+  await openPage(JULIA_LINK);
+  await wait(100);
+  const { mock } = vi.mocked(renderPixels);
+  mock.calls.length = 0;
+  putImageData.mockClear();
+  let endOldRender = () => {};
+  vi.mocked(renderPixels).mockImplementationOnce(
+    ({ width, height }) =>
+      new Promise((resolve) => {
+        endOldRender = () => resolve({ width, height, old: true } as never);
+      }),
+  );
+  await enter("#seed", "1");
+  await wait(100);
+  for (const seed of ["2", "3", "4"]) {
+    await enter("#seed", seed);
+    await wait(100);
+  }
+  const seeds = () => mock.calls.map(([options]) => options.seed);
+  assert.deepEqual(seeds(), [1], "The old render still uses the processor");
+  assert.equal(mock.calls[0][1]?.aborted, true);
+  assert.equal(find(".status").textContent, "Rendering…");
+
+  endOldRender();
+  await wait(0);
+  assert.deepEqual(seeds(), [1, 4]);
+  assert.deepEqual(putImageData.mock.calls, [
+    [{ width: 1700, height: 956 }, 0, 0],
+  ]);
+  assert.equal(find(".status").hidden, true);
+});
+
+test("a new render starts also after the old one failed", async () => {
+  vi.spyOn(console, "error").mockImplementationOnce(() => {});
+  vi.mocked(renderPixels).mockRejectedValueOnce(new Error("no memory"));
+  await openPage(JULIA_LINK);
+  await wait(100);
+  assert.equal(find(".status").textContent, "Render failed");
+  await click("Random variant");
+  await wait(100);
+  assert.equal(find(".status").hidden, true);
+});
+
 test("the preview puts the finished image on its canvas", async () => {
   const putImageData = vi.fn();
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
