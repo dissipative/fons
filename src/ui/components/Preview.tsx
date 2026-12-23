@@ -22,7 +22,7 @@ interface PreviewProps {
 
 export function Preview({ modelId, options }: PreviewProps) {
   const stage = useRef<HTMLDivElement>(null);
-  const { canvas, status } = usePreviewImage(options);
+  const { canvas, status, ratio } = usePreviewImage(options);
   const { name, description } = models[modelId];
 
   function toggleFullscreen() {
@@ -32,7 +32,7 @@ export function Preview({ modelId, options }: PreviewProps) {
 
   return (
     <section class="workspace">
-      <div class="stage" ref={stage}>
+      <div class="stage" ref={stage} style={`--ratio: ${ratio}`}>
         <canvas ref={canvas} />
         <div class="status" hidden={!status}>
           {status}
@@ -65,6 +65,8 @@ export function Preview({ modelId, options }: PreviewProps) {
 function usePreviewImage(options?: RenderOptions) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [status, setStatus] = useState<string>();
+  /** The width of the shown image divided by its height. */
+  const [ratio, setRatio] = useState(options ? ratioOf(options) : 16 / 9);
 
   useEffect(() => {
     if (!options) return setStatus(SIZE_HINT);
@@ -76,6 +78,7 @@ function usePreviewImage(options?: RenderOptions) {
         const pixels = await renderPixels(fitPreview(options));
         if (isOutdated) return;
         if (canvas.current) showPixels(canvas.current, pixels);
+        setRatio(ratioOf(pixels));
         setStatus(undefined);
       } catch (error) {
         console.error(error);
@@ -90,7 +93,11 @@ function usePreviewImage(options?: RenderOptions) {
     };
   }, [options]);
 
-  return { canvas, status };
+  return { canvas, status, ratio };
+}
+
+function ratioOf({ width, height }: { width: number; height: number }) {
+  return width / height;
 }
 
 function fitPreview(options: RenderOptions): RenderOptions {

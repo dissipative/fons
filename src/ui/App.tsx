@@ -44,8 +44,8 @@ export function App() {
             onReset={reset}
             onSubmit={download}
           />
+          <Gallery selected={settings.id} onSelect={(id) => change({ id })} />
         </div>
-        <Gallery selected={settings.id} onSelect={(id) => change({ id })} />
         <footer class="row">
           <span>Fons Studio &nbsp; / &nbsp; Algorithmic wallpapers</span>
           <span>

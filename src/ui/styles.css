@@ -1,6 +1,10 @@
 * {
   box-sizing: border-box;
 }
+html {
+  /* The page does not move when a higher preview adds a scroll bar. */
+  scrollbar-gutter: stable;
+}
 body {
   background: #101113;
   color: #f4f4f2;
@@ -95,7 +99,14 @@ select:focus-visible {
 .main {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 328px;
+  /* The panel is beside the preview and the collection. */
+  grid-template-rows: auto 1fr;
   gap: 26px;
+}
+.main .panel {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: start;
 }
 .stage {
   position: relative;
@@ -104,9 +115,13 @@ select:focus-visible {
   place-items: center;
   border-radius: 15px;
   overflow: hidden;
-  min-height: 365px;
-  flex: 1;
-  border: 1px solid #2d3032;
+  /* A border would be a part of the ratio, and leave a strip at the image. */
+  box-shadow: 0 0 0 1px #2d3032;
+  /* The frame has the ratio of the image, and it fits in the window. */
+  --max-height: min(670px, 100svh - 60px);
+  aspect-ratio: var(--ratio);
+  width: min(100%, var(--max-height) * var(--ratio));
+  align-self: center;
 }
 .stage canvas {
   position: absolute;
@@ -122,11 +137,8 @@ select:focus-visible {
   padding: 10px;
 }
 .stage:fullscreen {
-  border: 0;
+  box-shadow: none;
   border-radius: 0;
-}
-.stage:fullscreen canvas {
-  object-fit: contain;
 }
 .workspace {
   display: flex;
@@ -219,7 +231,7 @@ input {
 }
 .custom-size input {
   padding: 9px;
-  width: 41%;
+  flex: 1;
 }
 .palettes {
   gap: 6px;
@@ -331,9 +343,6 @@ button[aria-pressed="true"] {
 .cta:hover {
   background: #d5ffe6;
 }
-.shelf {
-  margin-top: 32px;
-}
 .slider {
   display: flex;
   gap: 12px;
@@ -396,6 +405,7 @@ footer {
   position: absolute;
   left: 18px;
   top: 18px;
+  max-width: calc(100% - 36px);
   background: #14171cc9;
   color: var(--mint);
   padding: 8px 13px;
@@ -408,21 +418,18 @@ svg {
 [hidden] {
   display: none !important;
 }
-@media (min-width: 1450px) {
-  .stage {
-    min-height: 555px;
-  }
-}
 @media (max-width: 1000px) {
   .main {
-    grid-template-columns: minmax(0, 1fr) 292px;
+    display: flex;
+    flex-direction: column;
     gap: 16px;
   }
-  .panel {
+  .main .panel {
+    align-self: stretch;
     padding: 16px;
   }
-  .caption span {
-    display: none;
+  .shelf {
+    margin-top: 6px;
   }
 }
 @media (max-width: 760px) {
@@ -433,15 +440,6 @@ svg {
   .brand {
     font-size: 20px;
   }
-  .main {
-    display: flex;
-    flex-direction: column;
-  }
-  .stage {
-    flex: none;
-    min-height: 0;
-    aspect-ratio: 16/9;
-  }
   .workspace {
     gap: 9px;
   }
@@ -449,7 +447,6 @@ svg {
     gap: 14px;
   }
   .caption span {
-    display: inline;
     font-size: 12px;
   }
   .caption {
@@ -461,9 +458,6 @@ svg {
   .ghost {
     font-size: 12px;
     padding: 8px;
-  }
-  .shelf {
-    margin-top: 22px;
   }
   .tag {
     font-size: 10px;

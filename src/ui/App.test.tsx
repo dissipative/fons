@@ -389,6 +389,21 @@ test("the preview puts the finished image on its canvas", async () => {
   assert.deepEqual(putImageData.mock.calls, [[image, 0, 0]]);
 });
 
+test("the frame of the preview has the ratio of the shown image", async () => {
+  await openPage("#id=julia&palette=mono&seed=7&w=1000&h=1080");
+  const ratio = () =>
+    Number(find(".stage").style.getPropertyValue("--ratio")).toFixed(3);
+  assert.equal(ratio(), (1000 / 1080).toFixed(3));
+  await wait(100);
+  await enter('[aria-label="Width"]', "2160");
+  assert.equal(ratio(), (1000 / 1080).toFixed(3), "The old image is visible");
+  await wait(100);
+  assert.equal(ratio(), (1700 / 850).toFixed(3));
+  await enter('[aria-label="Width"]', "");
+  await wait(100);
+  assert.equal(ratio(), (1700 / 850).toFixed(3), "The size is not valid");
+});
+
 test("a failed preview shows a message", async () => {
   vi.spyOn(console, "error").mockImplementationOnce(() => {});
   vi.mocked(renderPixels).mockRejectedValueOnce(new Error("no memory"));
