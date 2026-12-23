@@ -118,6 +118,18 @@ test("a new link in the address bar changes the page", async () => {
   assert.equal(find("h1").textContent, "Julia");
 });
 
+test("a new link wins against the link that the page wants to write", async () => {
+  await openPage();
+  await enter("#seed", "1");
+  await wait(290);
+  // The browser changes the address first, and sends the event a little later.
+  history.replaceState(null, "", JULIA_LINK);
+  await wait(50);
+  await act(() => void dispatchEvent(new Event("hashchange")));
+  assert.equal(find("h1").textContent, "Julia");
+  assert.equal(await linkOfPage(), JULIA_LINK);
+});
+
 test("each control changes the link", async () => {
   await openPage();
   await click("Vogel");

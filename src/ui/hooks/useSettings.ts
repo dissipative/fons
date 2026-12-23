@@ -55,7 +55,11 @@ export function useSettings() {
 
   useEffect(() => {
     if (!linkOptions) return;
-    const timer = setTimeout(writeLink, LINK_DELAY_MS, linkOptions);
+    const address = location.hash;
+    const timer = setTimeout(() => {
+      // A new link can be in the address bar before the page gets its event.
+      if (location.hash === address) writeLink(linkOptions);
+    }, LINK_DELAY_MS);
     return () => clearTimeout(timer);
   }, [linkOptions]);
 
