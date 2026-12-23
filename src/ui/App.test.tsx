@@ -145,7 +145,7 @@ test("each control changes the link", async () => {
   await click("Random variant");
   assert.match(await linkOfPage(), /&seed=\d+&/);
   await click("Reset");
-  assert.equal(await linkOfPage(), DEFAULT_LINK);
+  assert.equal(await linkOfPage(), DEFAULT_LINK.replace("phase", "gray"));
 });
 
 function patternLabels() {
@@ -311,6 +311,17 @@ test("a bad value does not stop the link of the valid change before it", async (
   await wait(150);
   await enter('[aria-label="Width"]', "12000");
   assert.match(await linkOfPage(), /&w=1200&h=1080$/);
+});
+
+test("the main reset keeps the model, and resets everything else", async () => {
+  const settings = "loops=5&tube=60&hue=220&zoom=150&weight=50";
+  await openPage(`#id=trefoil&palette=light&seed=7&w=1000&h=1080&${settings}`);
+  await enter('[aria-label="Width"]', "");
+  await click("Reset");
+  assert.equal(find("h1").textContent, "Trefoil");
+  assert.equal(find<HTMLSelectElement>("#algorithm").value, "trefoil");
+  assert.equal(await linkOfPage(), DEFAULT_LINK.replace("phase", "trefoil"));
+  assert.equal(container.querySelector('[aria-label="Width"]'), null);
 });
 
 test("a custom size has two fields and a swap button", async () => {

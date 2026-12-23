@@ -72,8 +72,9 @@ export function useSettings() {
     });
   }
 
+  /** Resets everything except the model. */
   function reset() {
-    setSettings(toSettings(defaultOptions));
+    setSettings(({ id }) => toSettings({ ...defaultOptions, id }));
   }
 
   return {
