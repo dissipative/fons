@@ -10,11 +10,11 @@ import {
   type JobRange,
 } from "../levels.ts";
 import type { Scene } from "../scene.ts";
+import { percentParameter } from "../parameters.ts";
 import type { ParallelModel } from "./model.ts";
 
 const { sin, cos, exp, floor, hypot } = Math;
 
-const CONTOURS_PER_UNIT = 21;
 const SLOPE_STEP = 0.002;
 /** In scene units. The line of a small image is wider and weaker. */
 const LINE_WIDTH = 0.29;
@@ -31,6 +31,17 @@ export const bathymetry: ParallelModel = {
   description: "Relief contours",
   hue: 231,
   hasLines: true,
+  parameters: [
+    {
+      name: "contours",
+      label: "Contours",
+      min: 4,
+      max: 50,
+      step: 1,
+      normal: 21,
+    },
+    percentParameter("folds", "Folds", [0, 400]),
+  ],
 
   countUnits: ({ height }) => height,
   compute: (frame, rows, kernel) =>
@@ -63,28 +74,46 @@ function computeWithKernel(
   rows: JobRange,
   kernel: Kernel,
 ): Levels {
-  const { width, height, scale, lineWeight } = frame;
+  const { width, height, scale, lineWeight, parameters } = frame;
   const { angleA, angleB } = differenceFromOriginal(frame);
   const { from, to } = rows;
   const results = reserveResults(kernel, width * (to - from));
   const lineWidth = LINE_WIDTH * lineWeight;
-  kernel.bathymetry(width, height, from, to, scale, angleA, angleB, lineWidth);
+  kernel.bathymetry(
+    width,
+    height,
+    from,
+    to,
+    scale,
+    angleA,
+    angleB,
+    lineWidth,
+    parameters.contours,
+    foldStrength(frame),
+  );
   return results.slice();
+}
+
+function foldStrength({ parameters }: Frame) {
+  return 0.26 * (parameters.folds / 100);
 }
 
 /** `bathymetry` in assembly/kernel.ts has the same formula. */
 function bathymetryLevels(frame: Frame) {
   const { angleA, angleB } = differenceFromOriginal(frame);
+  const { contours } = frame.parameters;
+  const folds = foldStrength(frame);
   const width = LINE_WIDTH * frame.lineWeight;
   // In a small image the lines are wider and weaker, so the balance stays.
   const lineStrength = Math.min(1, (frame.scale * width) / 0.55);
-  const lineWidthFactor = (10500 / 430) * Math.max(width, 0.55 / frame.scale);
+  const lineWidthFactor =
+    ((contours * 500) / 430) * Math.max(width, 0.55 / frame.scale);
 
   function relief(x: number, y: number) {
     const u =
       x +
       0.57 * y +
-      0.26 * sin(2.7 * y + 1.6 * x + angleA) +
+      folds * sin(2.7 * y + 1.6 * x + angleA) +
       0.06 * cos(5.2 * y - 2 * x);
     const v =
       y - 0.18 * cos(2 * x - 1.1 * y + angleB) + 0.08 * sin(x * 3 + y * 3);
@@ -108,7 +137,7 @@ function bathymetryLevels(frame: Frame) {
     const light = 0.47 + 0.34 * depth + 70.2 * (slopeX + slopeY);
     const shade = fade * Math.max(0.02, light);
 
-    const contour = depth * CONTOURS_PER_UNIT;
+    const contour = depth * contours;
     const nearestLine = Math.round(contour);
     const lineWidth = Math.max(0.015, hypot(slopeX, slopeY) * lineWidthFactor);
     const line =

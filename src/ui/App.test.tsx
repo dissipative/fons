@@ -136,6 +136,55 @@ test("each control changes the link", async () => {
   assert.equal(await linkOfPage(), DEFAULT_LINK);
 });
 
+function patternLabels() {
+  const labels = container.querySelectorAll(".pattern label");
+  return [...labels].map((label) => label.textContent);
+}
+
+test("each model has its own sliders for the pattern", async () => {
+  await openPage(`${DEFAULT_LINK}&lines=100`);
+  assert.deepEqual(patternLabels(), ["Lines", "Waves"]);
+  assert.equal(find<HTMLInputElement>("#parameter-lines").value, "100");
+  await enter("#parameter-waves", "150");
+  assert.equal(find('output[for="parameter-waves"]').textContent, "150%");
+  assert.equal(await linkOfPage(), `${DEFAULT_LINK}&lines=100&waves=150`);
+
+  await click("Julia");
+  assert.deepEqual(patternLabels(), ["Shape"]);
+  await enter("#parameter-shape", "5");
+  assert.match(await linkOfPage(), /^#id=julia&[^#]*&h=2880&shape=5$/);
+  await enter("#algorithm", "phase");
+  assert.equal(await linkOfPage(), DEFAULT_LINK);
+});
+
+test("a button resets only the pattern", async () => {
+  await openPage(`${DEFAULT_LINK}&lines=100&hue=220`);
+  await click("Reset pattern");
+  assert.equal(await linkOfPage(), `${DEFAULT_LINK}&hue=220`);
+  assert.equal(button("Reset pattern").disabled, true);
+  await enter("#parameter-lines", "300");
+  assert.equal(button("Reset pattern").disabled, false);
+  await click("Reset adjustments");
+  assert.equal(await linkOfPage(), `${DEFAULT_LINK}&lines=300`);
+  await enter("#parameter-lines", "260");
+  assert.equal(await linkOfPage(), DEFAULT_LINK);
+  assert.equal(button("Reset pattern").disabled, true);
+});
+
+test("the seed sets the rays of Resonance until the user does", async () => {
+  await openPage("#id=resonance&palette=dark&seed=42&w=5120&h=2880");
+  const rays = () => find<HTMLInputElement>("#parameter-rays").value;
+  const text = () => find('output[for="parameter-rays"]').textContent;
+  assert.deepEqual([rays(), text()], ["12", "Auto"]);
+  await enter("#seed", "44");
+  assert.deepEqual([rays(), text()], ["16", "Auto"]);
+  await enter("#parameter-rays", "20");
+  await enter("#seed", "42");
+  assert.deepEqual([rays(), text()], ["20", "20"]);
+  await enter("#seed", "");
+  assert.equal(text(), "20");
+});
+
 test("a slider sets a color, and a button removes all color settings", async () => {
   await openPage(`${DEFAULT_LINK}&range=100`);
   const textOf = (name: string) => find(`output[for="${name}"]`).textContent;

@@ -4,6 +4,7 @@ import {
   defaultOptions,
   formatQuery,
   parseQuery,
+  type ParameterValues,
   type RenderOptions,
 } from "../../engine/index.ts";
 import { findResolution } from "../resolutions.ts";
@@ -15,8 +16,9 @@ import { findResolution } from "../resolutions.ts";
 const LINK_DELAY_MS = 300;
 
 /** What the form shows. A number is NaN while its field is empty. */
-export interface Settings extends RenderOptions {
+export interface Settings extends Omit<RenderOptions, "parameters"> {
   isCustomSize: boolean;
+  parameters?: Partial<ParameterValues>;
 }
 
 function toSettings(options: RenderOptions): Settings {
@@ -58,7 +60,12 @@ export function useSettings() {
   }, [linkOptions]);
 
   function change(changes: Partial<Settings>) {
-    setSettings((current) => ({ ...current, ...changes }));
+    setSettings((current) => {
+      const next = { ...current, ...changes };
+      // Each model has its own parameters.
+      if (next.id !== current.id) next.parameters = undefined;
+      return next;
+    });
   }
 
   function reset() {

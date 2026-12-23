@@ -1,6 +1,6 @@
 # Fons Studio
 
-Fons Studio is a generator of algorithmic desktop wallpapers. Choose one of 13 models, a palette, the colors, the zoom, the line weight, a resolution and a seed, and save the result as a PNG of up to 8K UHD. The same parameters on the same machine always give the same image.
+Fons Studio is a generator of algorithmic desktop wallpapers. Choose one of 13 models, change its pattern, choose a palette, the colors, the zoom, the line weight, a resolution and a seed, and save the result as a PNG of up to 8K UHD. The same parameters on the same machine always give the same image.
 
 Try it in your browser: <https://dissipative.github.io/fons/>
 
@@ -47,6 +47,35 @@ curl -f 'http://127.0.0.1:8787/render?id=phase&palette=dark&seed=42&w=5120&h=288
 | `saturation` | Optional. An integer from 0 to 100 percent |
 | `zoom` | Optional. The size of the drawing, an integer from 50 to 300 percent. Normal: 100 |
 | `weight` | Optional. The width of the lines, an integer from 25 to 400 percent. Normal: 100 |
+
+Each model also has one or two parameters for its pattern. All of them are optional integers, and the server ignores the parameter of another model.
+
+| Model | Parameter | Values | Normal | Meaning |
+| --- | --- | --- | --- | --- |
+| `phase` | `lines` | 40 to 600, step 20 | 260 | Number of lines |
+| | `waves` | 30 to 300, step 10 | 100 | Frequency of the large wave, percent |
+| `hopf` | `lobes` | 0 to 8 | 3 | Number of lobes |
+| | `fibers` | 40 to 600, step 20 | 220 | Number of lines |
+| `accretion` | `tilt` | 20 to 300, step 10 | 100 | Height of the disk, percent |
+| | `hole` | 20 to 270, step 10 | 100 | Radius of the hole, percent |
+| `vogel` | `twist` | -100 to 100 | 0 | Added to the angle between two dots, in 0.01° |
+| | `dots` | 500 to 12000, step 100 | 4900 | Number of dots |
+| `bipolar` | `distance` | 20 to 260, step 10 | 100 | Distance of the two centers, percent |
+| | `density` | 20 to 220, step 10 | 100 | Number of circles, percent |
+| `clifford` | `shape` | 1 to 12 | 1 | One of 12 tested shapes |
+| `bathymetry` | `contours` | 4 to 50 | 21 | Number of contour lines |
+| | `folds` | 0 to 400, step 10 | 100 | Strength of the folds, percent |
+| `trefoil` | `loops` | 2 to 7 | 3 | Number of loops |
+| | `tube` | 25 to 170, step 5 | 100 | Radius of the tube, percent |
+| `julia` | `shape` | 1 to 12 | 1 | One of 12 tested shapes |
+| `canopy` | `spread` | 30 to 250, step 10 | 100 | Angle of the branches, percent |
+| | `growth` | 80 to 105 | 100 | Length of the next branch, percent |
+| `interference` | `wavelength` | 30 to 400, step 10 | 100 | Length of the waves, percent |
+| | `height` | 0 to 300, step 10 | 100 | Height of the columns, percent |
+| `resonance` | `rays` | 2 to 32, step 2 | from the seed | Number of rays |
+| | `rings` | 1 to 14 | from the seed | Number of rings |
+| `gray` | `feed` | 260 to 470 | 367 | Feed rate in 0.0001: from dots to a dense pattern |
+| | `growth` | 10 to 130, step 5 | 100 | Time of the reaction, percent |
 
 The server renders one image at a time and stores no images. It replies with 400 for bad parameters and with 429 while it is busy. A render stops after 90 seconds.
 
@@ -99,7 +128,7 @@ npm run build:kernel
 
 `bathymetry.ts`, `clifford.ts` and `gray.ts` in `src/engine/models/` have the same formulas in TypeScript. Change both versions. The tests compare their results.
 
-To add a model, create a file in `src/engine/models/` and add it to the list in `src/engine/models/index.ts`. The tests and the interface find it from there.
+To add a model, create a file in `src/engine/models/` and add it to the list in `src/engine/models/index.ts`. The tests and the interface find it from there, with its parameters.
 
 ### GitHub Pages
 

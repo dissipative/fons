@@ -1,4 +1,9 @@
 import { createRandom, TAU, type Random } from "./math.ts";
+import {
+  completeParameters,
+  type ModelParameter,
+  type ParameterValues,
+} from "./parameters.ts";
 
 /** Models draw in a space of 1600 x 900 units around this point. */
 export const sceneCenter = { x: 800, y: 450 };
@@ -44,6 +49,8 @@ export interface Frame extends Variation {
   visibleHeight: number;
   seed: number;
   random: Random;
+  /** The numbers of the pattern, one for each parameter of the model. */
+  parameters: ParameterValues;
 }
 
 /** With this seed, the models that come from Form give the original images. */
@@ -68,18 +75,26 @@ function createVariation(random: Random): Variation {
   return { angleA, angleB, shift };
 }
 
+/** The options of a render that a frame needs. */
+export interface FrameOptions extends ImageSize, ScaleSettings {
+  seed: number;
+  /** The numbers of the pattern that the user changed. */
+  parameters?: Partial<ParameterValues>;
+}
+
 export function createFrame(
-  seed: number,
-  image: ImageSize,
-  settings: ScaleSettings = {},
+  options: FrameOptions,
+  model: { parameters: ModelParameter[] },
 ): Frame {
+  const { seed } = options;
+  const image = { width: options.width, height: options.height };
   const random = createRandom(seed);
   const variation = createVariation(random);
   const isPortrait = image.height > image.width;
   const width = isPortrait ? image.height : image.width;
   const height = isPortrait ? image.width : image.height;
-  const zoom = (settings.zoom ?? 100) / 100;
-  const lineWeight = (settings.lineWeight ?? 100) / 100;
+  const zoom = (options.zoom ?? 100) / 100;
+  const lineWeight = (options.lineWeight ?? 100) / 100;
   const scale = Math.min(width / 1470, height / 900) * zoom;
   return {
     image,
@@ -93,6 +108,7 @@ export function createFrame(
     visibleHeight: height / scale,
     seed,
     random,
+    parameters: completeParameters(model.parameters, options.parameters, seed),
     ...variation,
   };
 }

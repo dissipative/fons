@@ -5,7 +5,7 @@ import type { DrawnModel } from "./model.ts";
 
 const { sin, cos, sqrt, PI } = Math;
 
-const DOTS = 4900;
+const NORMAL_DOTS = 4900;
 const GOLDEN_ANGLE_FACTOR = 3 - sqrt(5);
 
 /** The colors of the original image, from wine red to gold. */
@@ -24,6 +24,17 @@ export const vogel: DrawnModel = {
   name: "Vogel",
   description: "Golden angle",
   hue: 8,
+  parameters: [
+    { name: "twist", label: "Twist", min: -100, max: 100, step: 1, normal: 0 },
+    {
+      name: "dots",
+      label: "Dots",
+      min: 500,
+      max: 12000,
+      step: 100,
+      normal: NORMAL_DOTS,
+    },
+  ],
   darkBackground: {
     color: [17, 11, 20],
     glows: [
@@ -32,20 +43,25 @@ export const vogel: DrawnModel = {
   },
 
   draw(scene) {
-    const { context, palette, ink, adjust } = scene;
+    const { context, palette, parameters, ink, adjust } = scene;
+    const { dots } = parameters;
+    // The twist is in 0.01 degrees.
+    const twist = (parameters.twist / 100) * (PI / 180);
+    // Fewer dots are larger, so they cover the same part of the image.
+    const dotFactor = sqrt(NORMAL_DOTS / dots);
     const { angleA, angleB, shift } = differenceFromOriginal(scene);
     const isDark = palette === "dark";
     context.globalCompositeOperation = "source-over";
     context.lineWidth = 0.6;
-    for (let dot = DOTS - 1; dot >= 0; dot--) {
-      const t = dot * PI * GOLDEN_ANGLE_FACTOR + angleA;
-      const r = sqrt(dot / DOTS);
+    for (let dot = dots - 1; dot >= 0; dot--) {
+      const t = dot * PI * GOLDEN_ANGLE_FACTOR + dot * twist + angleA;
+      const r = sqrt(dot / dots);
       const x = r * cos(t);
       const y = r * sin(t);
       const z = sqrt(1 - r * r);
       const ripple = 0.12 * sin(angleB) * sin(t);
       const light = Math.max(0, 0.7 * z - 0.52 * x + 0.48 * y + ripple);
-      const size = (3.9 + 2.5 * z) * (0.4 + 0.6 * light ** 0.4);
+      const size = dotFactor * ((3.9 + 2.5 * z) * (0.4 + 0.6 * light ** 0.4));
       context.fillStyle = isDark
         ? darkColor(scene, light)
         : ink(r, 0.085 + 0.69 * light, 0.94);

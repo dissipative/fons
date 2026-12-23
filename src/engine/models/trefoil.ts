@@ -1,22 +1,24 @@
 import { toCss, type Colors } from "../colors.ts";
 import { differenceFromOriginal } from "../frame.ts";
 import { TAU } from "../math.ts";
+import { percentParameter } from "../parameters.ts";
 import type { DrawnModel } from "./model.ts";
 
 const { sin, cos, hypot } = Math;
 
+/** For three loops. */
 const RINGS = 570;
 
 type Point3D = [x: number, y: number, z: number];
 
 /** The center line of the knot, turned by `turn` radians. */
-function knotPoint(t: number, turn: number): Point3D {
-  const x = sin(t) + 2 * sin(2 * t);
-  const y = cos(t) - 2 * cos(2 * t);
+function knotPoint(t: number, turn: number, loops: number): Point3D {
+  const x = sin(t) + 2 * sin((loops - 1) * t);
+  const y = cos(t) - 2 * cos((loops - 1) * t);
   return [
     x * cos(turn) - y * sin(turn),
     y * cos(turn) + x * sin(turn),
-    -sin(3 * t),
+    -sin(loops * t),
   ];
 }
 
@@ -36,6 +38,10 @@ export const trefoil: DrawnModel = {
   description: "Trefoil knot",
   hue: 18,
   hasLines: true,
+  parameters: [
+    { name: "loops", label: "Loops", min: 2, max: 7, step: 1, normal: 3 },
+    percentParameter("tube", "Tube", [25, 170], 5),
+  ],
   darkBackground: {
     color: [16, 11, 17],
     glows: [
@@ -44,12 +50,16 @@ export const trefoil: DrawnModel = {
   },
 
   draw(scene) {
-    const { context, palette, ink, adjust, drawCurve } = scene;
+    const { context, palette, parameters, ink, adjust, drawCurve } = scene;
+    const { loops } = parameters;
+    const tube = parameters.tube / 100;
     const { angleB, shift } = differenceFromOriginal(scene);
     const isDark = palette === "dark";
     context.globalCompositeOperation = "source-over";
-    const knot = (t: number) => knotPoint(t, 0.4735 + 0.42 * shift);
-    const rings = Array.from({ length: RINGS }, (_, i) => (i * TAU) / RINGS);
+    const knot = (t: number) => knotPoint(t, 0.4735 + 0.42 * shift, loops);
+    // A knot with more loops is longer.
+    const length = Math.round((RINGS * (loops - 1)) / 2);
+    const rings = Array.from({ length }, (_, i) => (i * TAU) / length);
     const farRingsFirst = rings.sort((s, t) => knot(s)[2] - knot(t)[2]);
 
     for (const t of farRingsFirst) {
@@ -74,7 +84,7 @@ export const trefoil: DrawnModel = {
       };
       drawCurve(style, (f) => {
         const u = TAU * f;
-        const r = 0.56 + 0.08 * cos(3 * u + 6 * t + angleB);
+        const r = tube * (0.56 + 0.08 * cos(3 * u + 6 * t + angleB));
         const p = (r * cos(u)) / flatLength;
         const q = (r * sin(u) * dz) / (flatLength * length);
         return [

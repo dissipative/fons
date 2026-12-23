@@ -1,5 +1,6 @@
 import { TAU } from "../math.ts";
 import type { Scene } from "../scene.ts";
+import { percentParameter } from "../parameters.ts";
 import type { DrawnModel } from "./model.ts";
 
 const { sin, cos, PI } = Math;
@@ -15,7 +16,7 @@ interface Branch {
 }
 
 function drawBranch(scene: Scene, branch: Branch) {
-  const { random, ink, drawCurve } = scene;
+  const { random, parameters, ink, drawCurve } = scene;
   const { x, y, angle, length, level } = branch;
   const endX = x + length * cos(angle);
   const endY = y + length * sin(angle);
@@ -27,7 +28,9 @@ function drawBranch(scene: Scene, branch: Branch) {
   drawCurve(style, (f) => [x + f * (endX - x), y + f * (endY - y)]);
   if (level === LAST_LEVEL) return drawLeaf(scene, endX, endY);
 
-  for (const side of [-1, 1]) {
+  const spread = parameters.spread / 100;
+  const growth = 0.695 * (parameters.growth / 100);
+  for (const side of [-spread, spread]) {
     const turned =
       angle + side * (0.13 + 0.46 * random()) + 0.09 * (random() - 0.5);
     drawBranch(scene, {
@@ -35,7 +38,7 @@ function drawBranch(scene: Scene, branch: Branch) {
       y: endY,
       // Each branch bends a little to the vertical.
       angle: turned * 0.92 - (0.08 * PI) / 2,
-      length: length * (0.695 + 0.16 * random()),
+      length: length * (growth + 0.16 * random()),
       level: level + 1,
     });
   }
@@ -53,6 +56,10 @@ export const canopy: DrawnModel = {
   description: "Branching",
   hue: 143,
   hasLines: true,
+  parameters: [
+    percentParameter("spread", "Spread", [30, 250]),
+    percentParameter("growth", "Growth", [80, 105], 1),
+  ],
 
   draw(scene) {
     const { context } = scene;

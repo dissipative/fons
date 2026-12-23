@@ -9,6 +9,7 @@ import {
   type Levels,
 } from "../levels.ts";
 import type { Scene } from "../scene.ts";
+import { shapeParameter } from "../parameters.ts";
 import type { ParallelModel } from "./model.ts";
 
 /** The number of jobs does not change it, so all threads give the same image. */
@@ -19,10 +20,33 @@ const MAX_ORBIT_FACTOR = 4;
 const HITS_FACTOR = 7 / 6;
 const MAX_COUNT = 65535;
 
+/**
+ * The constants `u` and `v` of each shape. The first is the original. Between
+ * good constants there are many that end in a short cycle, and then the image is
+ * almost empty. For the other shapes, this occurs for less than 0.5 percent of
+ * the seeds. Test a new shape with long orbits and with seeds that are far
+ * apart, because a small image or near seeds hide the cycles.
+ */
+const SHAPES = [
+  [1.4, 1.6],
+  [1.7, 1.6],
+  [1.6, 2.2],
+  [2.3, 1.5],
+  [2.4, -1.4],
+  [-2.4, -1.4],
+  [-2.2, -1.4],
+  [-1.9, 1.7],
+  [-1.5, 2.2],
+  [-1.7, 2.2],
+  [-2, 2.4],
+  [1.5, -2],
+];
+
 export const clifford: ParallelModel = {
   name: "Clifford",
   description: "Clifford attractor",
   hue: 207,
+  parameters: [shapeParameter(SHAPES.length)],
 
   countUnits: countOrbitPairs,
   compute: countHits,
@@ -50,8 +74,9 @@ function countHits(
   kernel?: Kernel,
 ): JobResult {
   const { angleA, angleB } = differenceFromOriginal(frame);
-  const u = 1.4 + 0.025 * sine(angleA);
-  const v = 1.6 + 0.03 * sine(angleB);
+  const [shapeU, shapeV] = SHAPES[frame.parameters.shape - 1];
+  const u = shapeU + 0.025 * sine(angleA);
+  const v = shapeV + 0.03 * sine(angleB);
   const { width, height, scale } = frame;
   const { from, to } = orbitPairs;
   if (kernel) {

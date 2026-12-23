@@ -1,5 +1,6 @@
 import { sceneCenter } from "../frame.ts";
 import type { Point, Scene } from "../scene.ts";
+import { percentParameter } from "../parameters.ts";
 import type { DrawnModel } from "./model.ts";
 
 const { sin, cos, exp, hypot, PI } = Math;
@@ -28,10 +29,12 @@ function drawFace(scene: Scene, { corners, light, exposure }: Face) {
 }
 
 /** The sum of three circular waves. */
-function waveHeight({ angleA, angleB }: Scene, x: number, y: number) {
+function waveHeight(scene: Scene, x: number, y: number) {
+  const { angleA, angleB, parameters } = scene;
+  const wavelength = parameters.wavelength / 100;
   const wave = (centerX: number, centerY: number, length: number) => {
     const distance = hypot(x - centerX, (y - centerY) * 1.5);
-    return cos(distance / length) * exp(-distance / 530);
+    return cos(distance / (length * wavelength)) * exp(-distance / 530);
   };
   return (
     0.49 * wave(540 + 130 * sin(angleA), 510, 39) +
@@ -44,7 +47,7 @@ function waveHeight({ angleA, angleB }: Scene, x: number, y: number) {
 function drawColumn(scene: Scene, x: number, y: number) {
   const wave = waveHeight(scene, x, y);
   const fade = exp(-(((x - 720) / 770) ** 2 + ((y - 470) / 480) ** 2));
-  const height = (wave + 0.82) * 151 * fade;
+  const height = (wave + 0.82) * (1.51 * scene.parameters.height) * fade;
   const light = Math.max(0, Math.min(1, (wave + 0.54) * fade));
   const top = Array.from({ length: 6 }, (_, corner): Point => {
     const angle = (corner * PI) / 3;
@@ -71,6 +74,10 @@ export const interference: DrawnModel = {
   description: "Lattice interference",
   hue: 179,
   hasLines: true,
+  parameters: [
+    percentParameter("wavelength", "Wavelength", [30, 400]),
+    percentParameter("height", "Height", [0, 300]),
+  ],
 
   draw(scene) {
     const { context, zoom, visibleWidth, visibleHeight } = scene;

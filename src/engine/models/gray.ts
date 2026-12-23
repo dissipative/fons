@@ -7,6 +7,7 @@ import {
 import { growMemory, type Kernel } from "../kernel.ts";
 import { brightnessColor, joinRows, sampleLevels, toLevel } from "../levels.ts";
 import type { Scene } from "../scene.ts";
+import { percentParameter } from "../parameters.ts";
 import type { ParallelModel } from "./model.ts";
 
 const { sin, cos, exp, trunc, fround } = Math;
@@ -19,18 +20,20 @@ const GRID_SIZE = GRID_WIDTH * GRID_HEIGHT;
 const CELL_SIZE = 2.5;
 const DROPS = 135;
 const GOLDEN_ANGLE = 2.39996323;
+/** For a growth of 100 percent. */
 const STEPS = 2400;
 
-// The rates of the reaction, as 32-bit numbers.
+// The rates of the reaction. The formulas use 32-bit numbers.
 const SPREAD_U = fround(0.16);
 const SPREAD_V = fround(0.08);
-const FEED_RATE = fround(0.0367);
-/** Feed rate plus kill rate. */
-const REMOVAL_RATE = fround(0.0967);
+const KILL_RATE = 0.06;
 
 // A level holds two values: bits 0 to 8 are the amount of the second substance,
 // and bits 9 to 15 are the shade of the slope.
-/** Steps for an amount of 1. The largest amount is about 0.41. */
+/**
+ * Steps for an amount of 1. The largest normal amount is about 0.41. Some points
+ * of other patterns have more, and they get the limit.
+ */
 const AMOUNT_STEPS = 1200;
 const MAX_AMOUNT = 511;
 /** Steps for a shade of 1. The largest shade is about 1.7. */
@@ -41,6 +44,10 @@ export const gray: ParallelModel = {
   name: "Gray–Scott",
   description: "Reaction–diffusion",
   hue: 219,
+  parameters: [
+    { name: "feed", label: "Feed", min: 260, max: 470, step: 1, normal: 367 },
+    percentParameter("growth", "Growth", [10, 130], 5),
+  ],
 
   countUnits: ({ height }) => height,
   // Each job runs the full reaction, and then calculates its own rows.
@@ -125,28 +132,56 @@ function cubic(a: number, b: number, c: number, d: number, t: number) {
   return b + 0.5 * t * (c - a + t * curve);
 }
 
+interface Reaction {
+  steps: number;
+  feedRate: number;
+  /** Feed rate plus kill rate. */
+  removalRate: number;
+}
+
+function reactionOf({ parameters }: Frame): Reaction {
+  const feedRate = parameters.feed / 10000;
+  return {
+    steps: Math.round(STEPS * (parameters.growth / 100)),
+    feedRate: fround(feedRate),
+    removalRate: fround(feedRate + KILL_RATE),
+  };
+}
+
 /** Runs the reaction, and gives the amount of the second substance. */
 function growPattern(frame: Frame, kernel?: Kernel): Float32Array {
+  const reaction = reactionOf(frame);
   let u = new Float32Array(GRID_SIZE).fill(1);
   let v = new Float32Array(GRID_SIZE);
   addDrops(u, v, differenceFromOriginal(frame));
-  if (kernel) return reactWithKernel(u, v, kernel);
+  if (kernel) return reactWithKernel(u, v, reaction, kernel);
   let nextU = u.slice();
   let nextV = v.slice();
-  for (let step = 0; step < STEPS; step++) {
-    react(u, v, nextU, nextV);
+  for (let step = 0; step < reaction.steps; step++) {
+    react(u, v, nextU, nextV, reaction);
     [u, nextU] = [nextU, u];
     [v, nextV] = [nextV, v];
   }
   return v;
 }
 
-function reactWithKernel(u: Float32Array, v: Float32Array, kernel: Kernel) {
+function reactWithKernel(
+  u: Float32Array,
+  v: Float32Array,
+  { steps, feedRate, removalRate }: Reaction,
+  kernel: Kernel,
+) {
   growMemory(kernel.memory, 4 * u.byteLength);
   const grids = new Float32Array(kernel.memory.buffer, 0, 4 * GRID_SIZE);
   for (const [i, grid] of [u, v, u, v].entries())
     grids.set(grid, i * GRID_SIZE);
-  const address = kernel.react(GRID_WIDTH, GRID_HEIGHT, STEPS);
+  const address = kernel.react(
+    GRID_WIDTH,
+    GRID_HEIGHT,
+    steps,
+    feedRate,
+    removalRate,
+  );
   const start = address / Float32Array.BYTES_PER_ELEMENT;
   return grids.slice(start, start + GRID_SIZE);
 }
@@ -183,15 +218,16 @@ function react(
   v: Float32Array,
   nextU: Float32Array,
   nextV: Float32Array,
+  { feedRate, removalRate }: Reaction,
 ) {
   const w = GRID_WIDTH;
   for (let row = 1; row < GRID_HEIGHT - 1; row++) {
     for (let i = row * w + 1; i < (row + 1) * w - 3; i++) {
       const a = u[i];
       const b = v[i];
-      const reaction = fround(fround(a * b) * b);
-      const feed = fround(FEED_RATE * fround(1 - a));
-      const removal = fround(REMOVAL_RATE * b);
+      const change = fround(fround(a * b) * b);
+      const feed = fround(feedRate * fround(1 - a));
+      const removal = fround(removalRate * b);
       // Four neighbors minus four times the center.
       let sumU = fround(u[i - 1] + u[i + 1]);
       sumU = fround(fround(sumU + u[i - w]) + u[i + w]);
@@ -199,8 +235,8 @@ function react(
       let sumV = fround(v[i - 1] + v[i + 1]);
       sumV = fround(fround(sumV + v[i - w]) + v[i + w]);
       const spreadV = fround(SPREAD_V * fround(sumV - fround(4 * b)));
-      nextU[i] = fround(fround(a + spreadU) - reaction) + feed;
-      nextV[i] = fround(fround(b + spreadV) + reaction) - removal;
+      nextU[i] = fround(fround(a + spreadU) - change) + feed;
+      nextV[i] = fround(fround(b + spreadV) + change) - removal;
     }
   }
 }

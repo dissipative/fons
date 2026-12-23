@@ -1,10 +1,12 @@
-import { limits, modelIds, models, type ModelId } from "../../engine/index.ts";
+import { limits } from "../../engine/index.ts";
 import type { Settings } from "../hooks/useSettings.ts";
 import { AdjustmentSliders } from "./Adjustments.tsx";
 import { Icon } from "./Icon.tsx";
+import { ModelPicker } from "./ModelPicker.tsx";
 import { NumberInput } from "./NumberInput.tsx";
 import { PalettePicker } from "./PalettePicker.tsx";
 import { ResolutionPicker } from "./ResolutionPicker.tsx";
+import { ResetButton } from "./SliderRow.tsx";
 
 interface SettingsFormProps {
   settings: Settings;
@@ -26,11 +28,9 @@ export function SettingsForm(props: SettingsFormProps) {
     <form class="panel" onSubmit={submit}>
       <div class="row">
         <h2>Settings</h2>
-        <button type="button" class="reset" title="Reset" onClick={onReset}>
-          <Icon name="reset" />
-        </button>
+        <ResetButton title="Reset" onClick={onReset} />
       </div>
-      <ModelPicker selected={settings.id} onSelect={(id) => onChange({ id })} />
+      <ModelPicker settings={settings} onChange={onChange} />
       <PalettePicker
         settings={settings}
         onSelect={(palette) => onChange({ palette })}
@@ -48,30 +48,6 @@ export function SettingsForm(props: SettingsFormProps) {
         {isExporting ? "Preparing PNG…" : "Download PNG"}
       </button>
     </form>
-  );
-}
-
-interface ModelPickerProps {
-  selected: ModelId;
-  onSelect: (id: ModelId) => void;
-}
-
-function ModelPicker({ selected, onSelect }: ModelPickerProps) {
-  return (
-    <div>
-      <label for="algorithm">Algorithm</label>
-      <select
-        id="algorithm"
-        value={selected}
-        onChange={(event) => onSelect(event.currentTarget.value as ModelId)}
-      >
-        {modelIds.map((id) => (
-          <option key={id} value={id}>
-            {`${models[id].name} · ${models[id].description}`}
-          </option>
-        ))}
-      </select>
-    </div>
   );
 }
 

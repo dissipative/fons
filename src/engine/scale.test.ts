@@ -11,7 +11,7 @@ import {
   type RenderOptions,
 } from "./index.ts";
 import { createFrame } from "./frame.ts";
-import type { DrawingCanvas } from "./scene.ts";
+import { drawWithoutCanvas } from "./fake-canvas.ts";
 
 const [WIDTH, HEIGHT] = [400, 224];
 const kernel = loadKernel(
@@ -83,24 +83,6 @@ test("clifford: a zoom keeps the brightness", () => {
   }
 });
 
-/** Runs a model without a real canvas. `onCall` gets each call of the canvas. */
-function drawWithoutCanvas(
-  options: Partial<RenderOptions>,
-  [width, height]: [number, number],
-  onCall: (name: string, values: number[], lineWidth: number) => void,
-) {
-  const context = new Proxy({ lineWidth: 1 } as Record<string, unknown>, {
-    get:
-      (target, name: string) =>
-      (...values: number[]) => {
-        onCall(name, values, target.lineWidth as number);
-        return { addColorStop: () => {} };
-      },
-  });
-  const canvas = { width, height, getContext: () => context };
-  draw(canvas as unknown as DrawingCanvas, { ...defaultOptions, ...options });
-}
-
 test("interference: the columns cover a small image up to all edges", () => {
   for (const size of [
     [1600, 900],
@@ -109,25 +91,28 @@ test("interference: the columns cover a small image up to all edges", () => {
     [900, 1600],
   ] as [number, number][]) {
     const { visibleWidth, visibleHeight } = createFrame(
-      0,
-      { width: size[0], height: size[1] },
-      { zoom: 50 },
+      { seed: 0, width: size[0], height: size[1], zoom: 50 },
+      models.interference,
     );
     // Each second row starts half a column later, so the two kinds are apart.
     const centers = [new Set<number>(), new Set<number>()];
     let [highest, lowest] = [Infinity, -Infinity];
     let corners: number[][] = [];
-    drawWithoutCanvas({ id: "interference", zoom: 50 }, size, (name, point) => {
-      if (name === "beginPath") corners = [];
-      if (name === "lineTo") corners.push(point);
-      const isTop = name === "closePath" && corners.length === 6;
-      if (!isTop) return;
-      const [x, y] = corners[0];
-      const halfColumns = Math.round((x - 800) / 12.124);
-      centers[Math.abs(halfColumns % 2)].add(x);
-      highest = Math.min(highest, y);
-      lowest = Math.max(lowest, y);
-    });
+    drawWithoutCanvas(
+      { id: "interference", zoom: 50 },
+      size,
+      ({ name, values }) => {
+        if (name === "beginPath") corners = [];
+        if (name === "lineTo") corners.push(values);
+        const isTop = name === "closePath" && corners.length === 6;
+        if (!isTop) return;
+        const [x, y] = corners[0];
+        const halfColumns = Math.round((x - 800) / 12.124);
+        centers[Math.abs(halfColumns % 2)].add(x);
+        highest = Math.min(highest, y);
+        lowest = Math.max(lowest, y);
+      },
+    );
     for (const row of centers) {
       // The left and the right corner are 12.1 units from the center.
       assert.ok(Math.min(...row) - 12.1 <= 800 - visibleWidth / 2, `${size}`);
@@ -141,7 +126,7 @@ test("interference: the columns cover a small image up to all edges", () => {
 /** The width of each line that the model draws. */
 function lineWidths(options: Partial<RenderOptions>) {
   const widths: number[] = [];
-  drawWithoutCanvas(options, [WIDTH, HEIGHT], (name, _, lineWidth) => {
+  drawWithoutCanvas(options, [WIDTH, HEIGHT], ({ name, lineWidth }) => {
     if (name === "stroke") widths.push(lineWidth);
   });
   return widths;

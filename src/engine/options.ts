@@ -1,6 +1,7 @@
 import type { ColorSettings } from "./colors.ts";
 import { ORIGINAL_SEED, type ScaleSettings } from "./frame.ts";
 import { models, type ModelId } from "./models/index.ts";
+import { checkParameters, type ParameterValues } from "./parameters.ts";
 
 export const palettes = ["dark", "light", "color", "mono"] as const;
 export type Palette = (typeof palettes)[number];
@@ -29,6 +30,8 @@ export interface RenderOptions extends Adjustments {
   seed: number;
   width: number;
   height: number;
+  /** The numbers of the pattern that are not normal. Each model has its own. */
+  parameters?: ParameterValues;
 }
 
 /** Options from a link, a request or a form, before the check. */
@@ -38,6 +41,7 @@ export interface UncheckedOptions extends Adjustments {
   seed: number;
   width: number;
   height: number;
+  parameters?: Partial<ParameterValues>;
 }
 
 export const defaultOptions: RenderOptions = {
@@ -48,7 +52,7 @@ export const defaultOptions: RenderOptions = {
   height: 2880,
 };
 
-function isModelId(id: string): id is ModelId {
+export function isModelId(id: string): id is ModelId {
   return Object.hasOwn(models, id);
 }
 
@@ -97,5 +101,9 @@ export function checkOptions(
   if (!isIntegerInRange(seed, limits.seed)) return undefined;
   if (!isValidSize(width, height)) return undefined;
   const adjustments = checkAdjustments(options);
-  return adjustments && { id, palette, seed, width, height, ...adjustments };
+  const parameters = checkParameters(models[id].parameters, options.parameters);
+  if (!adjustments || !parameters) return undefined;
+  const checked = { id, palette, seed, width, height, ...adjustments };
+  const hasParameters = Object.keys(parameters).length > 0;
+  return hasParameters ? { ...checked, parameters } : checked;
 }

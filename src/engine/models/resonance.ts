@@ -7,9 +7,17 @@ const GRAINS = 620000;
 const RADIUS_STEPS = 900;
 const INTEGRAL_STEPS = 96;
 
-/** Values of the Bessel function J_n along the radius, up to the edge. */
-function besselTable(n: number, rings: number): number[] {
+/** The place near ring number `rings`, where the function J_n is zero. */
+function edgeOf(n: number, rings: number) {
   const edge = (rings + n / 2 - 0.25) * PI;
+  // This is good enough for up to 16 rays, which a seed can give. For more rays
+  // there is one more ring before this edge, so the next term is necessary.
+  return n > 8 ? edge - (4 * n * n - 1) / (8 * edge) : edge;
+}
+
+/** Values of the Bessel function J_n along the radius, up to the edge. */
+export function besselTable(n: number, rings: number): number[] {
+  const edge = edgeOf(n, rings);
   return Array.from({ length: RADIUS_STEPS + 1 }, (_, i) => {
     const r = (edge * i) / RADIUS_STEPS;
     let sum = 0;
@@ -25,10 +33,29 @@ export const resonance: DrawnModel = {
   name: "Resonance",
   description: "Circular membrane modes",
   hue: 159,
+  parameters: [
+    {
+      name: "rays",
+      label: "Rays",
+      min: 2,
+      max: 32,
+      step: 2,
+      normal: (seed) => 8 + 2 * (seed % 5),
+    },
+    {
+      name: "rings",
+      label: "Rings",
+      min: 1,
+      max: 14,
+      step: 1,
+      normal: (seed) => 5 + (seed % 3),
+    },
+  ],
 
-  draw({ context, seed, random, angleA, ink }) {
-    const n = 4 + (seed % 5);
-    const rings = 5 + (seed % 3);
+  draw({ context, random, angleA, parameters, ink }) {
+    const { rays, rings } = parameters;
+    // Each still line through the center gives two rays.
+    const n = rays / 2;
     const bessel = besselTable(n, rings);
     const grainColors = Array.from({ length: 100 }, (_, i) =>
       ink(0.35 + (0.6 * i) / 99, 0.7, 0.02 + (0.8 * i) / 99),

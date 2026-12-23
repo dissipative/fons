@@ -13,6 +13,8 @@ export interface Kernel {
     angleA: number,
     angleB: number,
     lineWidth: number,
+    contours: number,
+    folds: number,
   ): void;
   /** Adds to the 16-bit results from address 0. */
   clifford(
@@ -24,7 +26,13 @@ export interface Kernel {
     orbitPair: number,
   ): void;
   /** Works on four grids from address 0, and gives the address of the result. */
-  react(width: number, height: number, steps: number): number;
+  react(
+    width: number,
+    height: number,
+    steps: number,
+    feedRate: number,
+    removalRate: number,
+  ): number;
 }
 
 const MEMORY_PAGE_BYTES = 65536;

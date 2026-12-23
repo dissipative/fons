@@ -48,6 +48,7 @@ test("rejects bad parameters, unknown paths and other methods", async () => {
   assert.equal(statusOf(await request("/render?seed=-5")), 400);
   assert.equal(statusOf(await request(`${SMALL_IMAGE}&hue=360`)), 400);
   assert.equal(statusOf(await request(`${SMALL_IMAGE}&zoom=20`)), 400);
+  assert.equal(statusOf(await request(`${SMALL_IMAGE}&lines=41`)), 400);
   assert.equal(statusOf(await request("//")), 400);
   assert.equal(statusOf(await request("/missing")), 404);
   assert.equal(statusOf(await request("/", "POST")), 405);
@@ -70,13 +71,13 @@ test("exports a 5K PNG, and rejects a second render at the same time", async () 
   assert.deepEqual([image.width, image.height], [5120, 2880]);
 });
 
-test("the adjustments change the PNG and its name", async () => {
+test("the settings of the pattern and the color change the PNG and its name", async () => {
   const normal = await request(SMALL_IMAGE);
-  const adjusted = await request(`${SMALL_IMAGE}&hue=0&zoom=150`);
+  const adjusted = await request(`${SMALL_IMAGE}&lines=40&hue=0&zoom=150`);
   assert.equal(statusOf(adjusted), 200);
   assert.match(
     adjusted.toString("latin1"),
-    /filename="Fons-phase-dark-hue0-zoom150-42-320x320\.png"/,
+    /filename="Fons-phase-dark-lines40-hue0-zoom150-42-320x320\.png"/,
   );
   const pngOf = (response: Buffer) =>
     response.subarray(response.indexOf("\r\n\r\n") + 4);

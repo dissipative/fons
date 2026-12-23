@@ -6,7 +6,7 @@ import {
   type Adjustments,
 } from "../../engine/index.ts";
 import type { Settings } from "../hooks/useSettings.ts";
-import { Icon } from "./Icon.tsx";
+import { ResetButton, SliderRow } from "./SliderRow.tsx";
 
 interface AdjustmentSlidersProps {
   settings: Settings;
@@ -50,41 +50,30 @@ export function AdjustmentSliders(props: AdjustmentSlidersProps) {
     <div>
       <div class="row label">
         Adjustments
-        <button
-          type="button"
-          class="reset"
+        <ResetButton
           title="Reset adjustments"
           disabled={!isAdjusted}
           onClick={() => onChange(NOT_ADJUSTED)}
-        >
-          <Icon name="reset" />
-        </button>
+        />
       </div>
       <div class="sliders">
         {sliders.map(({ name, label, unit, step }) => {
           const value = settings[name] ?? normal[name];
-          const text = value === undefined ? "Auto" : `${value}${unit}`;
           return (
-            <div key={name} class="slider-row">
-              <label for={name}>{label}</label>
-              <input
-                id={name}
-                type="range"
-                min={limits[name].min}
-                max={limits[name].max}
-                step={step}
-                value={value ?? automatic[name]}
-                disabled={isDisabled(name)}
-                aria-valuetext={text}
-                style={`--track: linear-gradient(90deg, ${tracks[name]})`}
-                onInput={(event) => {
-                  const chosen = event.currentTarget.valueAsNumber;
-                  const isNormal = chosen === normal[name];
-                  onChange({ [name]: isNormal ? undefined : chosen });
-                }}
-              />
-              <output for={name}>{text}</output>
-            </div>
+            <SliderRow
+              key={name}
+              id={name}
+              label={label}
+              range={{ ...limits[name], step }}
+              value={value ?? automatic[name]}
+              text={value === undefined ? "Auto" : `${value}${unit}`}
+              track={tracks[name]}
+              disabled={isDisabled(name)}
+              onInput={(chosen) => {
+                const isNormal = chosen === normal[name];
+                onChange({ [name]: isNormal ? undefined : chosen });
+              }}
+            />
           );
         })}
       </div>
@@ -92,18 +81,15 @@ export function AdjustmentSliders(props: AdjustmentSlidersProps) {
   );
 }
 
-/** What each slider adds from left to right, as the stops of a gradient. */
-function trackColors(hue: number): Record<keyof Adjustments, string> {
+/** What each color slider adds from left to right. */
+function trackColors(hue: number): Partial<Record<keyof Adjustments, string>> {
   const color = (angle: number, saturation = 65) =>
     `hsl(${angle} ${saturation}% 60%)`;
   const turn = (from: number, to: number) =>
     Array.from({ length: 7 }, (_, i) => color(from + ((to - from) * i) / 6));
-  const plain = "#4a4e52, #4a4e52";
   return {
     hue: turn(0, 360).join(),
     hueRange: turn(hue, hue + 180).join(),
     saturation: [color(hue, 0), color(hue, 100)].join(),
-    lineWeight: plain,
-    zoom: plain,
   };
 }

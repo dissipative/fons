@@ -70,12 +70,9 @@ function exp(x: v128): v128 {
   return mul(p, i64x2.shl(i64x2.add(m, i64x2.splat(1023)), 52));
 }
 
-function relief(x: v128, y: v128, a: v128, b: v128): v128 {
+function relief(x: v128, y: v128, a: v128, b: v128, folds: v128): v128 {
   let u = add(x, mul(all(0.57), y));
-  u = add(
-    u,
-    mul(all(0.26), sin(add(add(mul(all(2.7), y), mul(all(1.6), x)), a))),
-  );
+  u = add(u, mul(folds, sin(add(add(mul(all(2.7), y), mul(all(1.6), x)), a))));
   u = add(u, mul(all(0.06), cos(sub(mul(all(5.2), y), mul(all(2), x)))));
   let v = sub(
     y,
@@ -104,11 +101,16 @@ export function bathymetry(
   a: f64,
   b: f64,
   lineWidth: f64,
+  contours: f64,
+  folds: f64,
 ): void {
   const va = all(a);
   const vb = all(b);
+  const vf = all(folds);
   const step = all(0.002);
-  const slope = all((10500.0 / 430.0) * Math.max(lineWidth, 0.55 / scale));
+  const slope = all(
+    ((contours * 500) / 430) * Math.max(lineWidth, 0.55 / scale),
+  );
   const strength = all(Math.min(1, (scale * lineWidth) / 0.55));
   for (let j = from; j < to; j++) {
     const y = all(((<f64>j + 0.5 - <f64>h / 2) / scale - 0.16) / 430);
@@ -119,15 +121,15 @@ export function bathymetry(
         add(f64x2.div(sub(column, all(<f64>w / 2)), all(scale)), all(119.84)),
         all(430),
       );
-      const F = relief(x, y, va, vb);
-      const dx = sub(relief(add(x, step), y, va, vb), F);
-      const dy = sub(relief(x, add(y, step), va, vb), F);
+      const F = relief(x, y, va, vb, vf);
+      const dx = sub(relief(add(x, step), y, va, vb, vf), F);
+      const dy = sub(relief(x, add(y, step), va, vb, vf), F);
       const fade = exp(add(mul(all(-0.25), mul(x, x)), fadeY));
       let shade = add(all(0.47), mul(all(0.34), F));
       shade = add(shade, mul(all(70.2), add(dx, dy)));
       shade = mul(fade, f64x2.max(all(0.02), shade));
 
-      const q = mul(F, all(21));
+      const q = mul(F, all(contours));
       const k = round(q);
       const gradient = f64x2.sqrt(add(mul(dx, dx), mul(dy, dy)));
       const width = f64x2.max(all(0.015), mul(gradient, slope));
@@ -196,7 +198,13 @@ function spread(grid: usize, row: usize): v128 {
  * multiple of 4. The result is the address of the second substance.
  * `react` in src/engine/models/gray.ts has the same order of operations.
  */
-export function react(w: i32, h: i32, steps: i32): usize {
+export function react(
+  w: i32,
+  h: i32,
+  steps: i32,
+  feedRate: f32,
+  removalRate: f32,
+): usize {
   const row: usize = (<usize>w) << 2;
   const size: usize = row * h;
   let a: usize = 0;
@@ -211,7 +219,7 @@ export function react(w: i32, h: i32, steps: i32): usize {
         const v = v128.load(b + i);
         const reaction = f32x4.mul(f32x4.mul(u, v), v);
         const feed = f32x4.mul(
-          f32x4.splat(0.0367),
+          f32x4.splat(feedRate),
           f32x4.sub(f32x4.splat(1), u),
         );
         let next = f32x4.mul(f32x4.splat(0.16), spread(a + i, row));
@@ -219,7 +227,7 @@ export function react(w: i32, h: i32, steps: i32): usize {
         v128.store(nextA + i, f32x4.add(next, feed));
         next = f32x4.mul(f32x4.splat(0.08), spread(b + i, row));
         next = f32x4.add(f32x4.add(v, next), reaction);
-        const removal = f32x4.mul(f32x4.splat(0.0967), v);
+        const removal = f32x4.mul(f32x4.splat(removalRate), v);
         v128.store(nextB + i, f32x4.sub(next, removal));
       }
     }

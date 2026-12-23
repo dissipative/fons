@@ -248,13 +248,19 @@ input {
 .row.label .reset:disabled {
   visibility: hidden;
 }
+.row.label label {
+  margin: 0;
+}
 .sliders {
   display: grid;
   gap: 8px;
 }
+.pattern {
+  margin-top: 12px;
+}
 .slider-row {
   display: grid;
-  grid-template-columns: 72px 1fr 34px;
+  grid-template-columns: 72px 1fr 38px;
   align-items: center;
   gap: 10px;
   font-size: 12px;
@@ -284,12 +290,12 @@ input[type="range"]:disabled {
 input[type="range"]::-webkit-slider-runnable-track {
   height: 6px;
   border-radius: 3px;
-  background: var(--track);
+  background: var(--track, #4a4e52);
 }
 input[type="range"]::-moz-range-track {
   height: 6px;
   border-radius: 3px;
-  background: var(--track);
+  background: var(--track, #4a4e52);
 }
 input[type="range"]::-webkit-slider-thumb {
   appearance: none;

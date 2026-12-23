@@ -13,6 +13,11 @@ export {
   type RenderOptions,
   type UncheckedOptions,
 } from "./options.ts";
+export {
+  normalValue,
+  type ModelParameter,
+  type ParameterValues,
+} from "./parameters.ts";
 export { formatQuery, parseQuery, pngFileName } from "./query.ts";
 export {
   computeJob,

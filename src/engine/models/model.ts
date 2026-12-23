@@ -1,6 +1,7 @@
 import type { Frame } from "../frame.ts";
 import type { Kernel } from "../kernel.ts";
 import type { JobResult, Levels, LevelStyle, JobRange } from "../levels.ts";
+import type { ModelParameter } from "../parameters.ts";
 import type { Background, Scene } from "../scene.ts";
 
 interface ModelInfo {
@@ -10,6 +11,8 @@ interface ModelInfo {
   hue: number;
   /** The model consists of lines, so the line weight changes it. */
   hasLines?: boolean;
+  /** The numbers of the pattern that the user can change. */
+  parameters: ModelParameter[];
   /** The background of the original image, for the dark palette. */
   darkBackground?: Background;
 }

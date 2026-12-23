@@ -16,7 +16,7 @@ export function splitIntoJobs(
 ): JobRange[] {
   const model = models[options.id];
   if (!isParallel(model)) return [];
-  const total = model.countUnits(createFrame(0, options, options));
+  const total = model.countUnits(createFrame({ seed: 0, ...options }, model));
   const length = Math.min(threads, total);
   return Array.from({ length }, (_, job) => ({
     from: Math.floor((job * total) / length),
@@ -32,11 +32,7 @@ export function computeJob(
   const model = models[options.id];
   if (!isParallel(model))
     throw new Error(`The model ${options.id} has no jobs`);
-  return model.compute(
-    createFrame(options.seed, options, options),
-    job,
-    kernel,
-  );
+  return model.compute(createFrame(options, model), job, kernel);
 }
 
 export interface FinishedWork {

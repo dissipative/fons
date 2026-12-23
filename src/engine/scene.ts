@@ -6,6 +6,7 @@ import {
   type ImageSize,
 } from "./frame.ts";
 import type { Palette, RenderOptions } from "./options.ts";
+import type { ModelParameter } from "./parameters.ts";
 
 interface PixelData {
   data: Uint8ClampedArray;
@@ -89,6 +90,7 @@ interface SceneModel {
   hue: number;
   /** Replaces the background of the dark palette. */
   darkBackground?: Background;
+  parameters: ModelParameter[];
 }
 
 export function createScene(
@@ -96,11 +98,11 @@ export function createScene(
   options: SceneOptions,
   model: SceneModel,
 ): Scene {
-  const { palette, seed } = options;
+  const { palette } = options;
   const context = canvas.getContext("2d");
   if (!context) throw new Error("The canvas has no 2D context");
   const { width, height } = canvas;
-  const frame = createFrame(seed, { width, height }, options);
+  const frame = createFrame({ ...options, width, height }, model);
   const seedTurn = frame.shift * 42;
   const colors = createColors(palette, model.hue, options, seedTurn);
   const scene: Scene = {

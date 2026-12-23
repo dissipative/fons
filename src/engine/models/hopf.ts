@@ -3,20 +3,30 @@ import type { DrawnModel } from "./model.ts";
 
 const { sin, cos } = Math;
 
-const FIBERS = 220;
-
 export const hopf: DrawnModel = {
   name: "Hopf",
   description: "Hopf fibration",
   hue: 258,
   hasLines: true,
+  parameters: [
+    { name: "lobes", label: "Lobes", min: 0, max: 8, step: 1, normal: 3 },
+    {
+      name: "fibers",
+      label: "Fibers",
+      min: 40,
+      max: 600,
+      step: 20,
+      normal: 220,
+    },
+  ],
 
-  draw({ context, angleA, angleB, ink, drawCurve }) {
+  draw({ context, angleA, angleB, parameters, ink, drawCurve }) {
+    const { lobes, fibers } = parameters;
     context.translate(740, 450);
     context.rotate(0.5 * sin(angleB));
-    for (let fiber = 0; fiber < FIBERS; fiber++) {
-      const t = (fiber * TAU) / FIBERS;
-      const beta = 0.64 + 0.16 * cos(3 * t + angleA);
+    for (let fiber = 0; fiber < fibers; fiber++) {
+      const t = (fiber * TAU) / fibers;
+      const beta = 0.64 + 0.16 * cos(lobes * t + angleA);
       const isStrong = fiber % 9 === 0;
       const style = {
         segments: 380,

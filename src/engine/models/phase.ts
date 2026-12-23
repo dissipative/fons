@@ -1,15 +1,14 @@
 import { toCss, type Colors } from "../colors.ts";
 import { differenceFromOriginal, sceneCenter } from "../frame.ts";
+import { percentParameter } from "../parameters.ts";
 import type { DrawnModel } from "./model.ts";
 
 const { sin, cos, exp } = Math;
 
-const LINES = 260;
-
 /** The colors of the original image. */
-function darkColor({ adjust }: Colors, line: number, isStrong: boolean) {
+function darkColor({ adjust }: Colors, t: number, isStrong: boolean) {
   if (isStrong) return toCss(adjust([202, 255, 234]), 0.69);
-  return toCss(adjust(line < 135 ? [55, 189, 179] : [104, 255, 175]), 0.39);
+  return toCss(adjust(t < 135 / 260 ? [55, 189, 179] : [104, 255, 175]), 0.39);
 }
 
 export const phase: DrawnModel = {
@@ -17,6 +16,10 @@ export const phase: DrawnModel = {
   description: "Wave interference",
   hue: 165,
   hasLines: true,
+  parameters: [
+    { name: "lines", label: "Lines", min: 40, max: 600, step: 20, normal: 260 },
+    percentParameter("waves", "Waves", [30, 300]),
+  ],
   darkBackground: {
     color: [2, 13, 19],
     glows: [
@@ -26,23 +29,26 @@ export const phase: DrawnModel = {
   },
 
   draw(scene) {
-    const { visibleWidth, palette, ink, drawCurve } = scene;
+    const { visibleWidth, palette, parameters, ink, drawCurve } = scene;
+    const { lines } = parameters;
+    const frequency = 7.9 * (parameters.waves / 100);
     const { angleA, angleB, shift } = differenceFromOriginal(scene);
-    for (let line = 0; line <= LINES; line++) {
-      const t = line / LINES;
+    for (let line = 0; line <= lines; line++) {
+      const t = line / lines;
       const u = t - 0.5;
       const isStrong = line % 19 === 0;
       const paletteColor = isStrong ? ink(t, 0.8, 0.84) : ink(t, 0.55, 0.4);
       const isDark = palette === "dark";
       const style = {
         segments: 900,
-        color: isDark ? darkColor(scene, line, isStrong) : paletteColor,
+        color: isDark ? darkColor(scene, t, isStrong) : paletteColor,
         lineWidth: isStrong ? 0.88 : 0.43,
       };
       drawCurve(style, (f) => {
         const x = sceneCenter.x + visibleWidth * (f - 0.5) * 1.01;
         const z = x / 1600;
-        const wave = z * (7.9 + shift) - 1.6 + t * 3.5 + 0.55 * sin(angleA);
+        const wave =
+          z * (frequency + shift) - 1.6 + t * 3.5 + 0.55 * sin(angleA);
         const y =
           520 -
           110 * sin(z * 5.2 - 0.4 + 0.5 * sin(angleB)) -
