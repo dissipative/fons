@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "preact/hooks";
+import type { RefObject } from "preact";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import {
   limits,
   models,
@@ -23,28 +24,26 @@ interface PreviewProps {
 export function Preview({ modelId, options }: PreviewProps) {
   const stage = useRef<HTMLDivElement>(null);
   const { canvas, status, ratio } = usePreviewImage(options);
+  const { isFullView, toggleFullscreen } = useFullscreen(stage);
   const { name, description } = models[modelId];
-
-  function toggleFullscreen() {
-    if (document.fullscreenElement) document.exitFullscreen();
-    else stage.current?.requestFullscreen();
-  }
 
   return (
     <section class="workspace">
       <div class="stage" ref={stage} style={`--ratio: ${ratio}`}>
-        <canvas ref={canvas} />
-        <div class="status" hidden={!status}>
-          {status}
+        <div class={isFullView ? "full-view" : "view"}>
+          <canvas ref={canvas} />
+          <div class="status" hidden={!status}>
+            {status}
+          </div>
+          <button
+            type="button"
+            class="expand"
+            title={isFullView ? "Close full screen" : "Full screen"}
+            onClick={toggleFullscreen}
+          >
+            <Icon name={isFullView ? "close" : "expand"} />
+          </button>
         </div>
-        <button
-          type="button"
-          class="expand"
-          title="Full screen"
-          onClick={toggleFullscreen}
-        >
-          <Icon name="expand" />
-        </button>
       </div>
       <div class="row">
         <div class="caption">
@@ -59,6 +58,41 @@ export function Preview({ modelId, options }: PreviewProps) {
       </div>
     </section>
   );
+}
+
+/** Uses the full screen view of the browser, or a view of the page itself. */
+function useFullscreen(element: RefObject<HTMLElement | null>) {
+  const [isFullView, setIsFullView] = useState(false);
+
+  useLayoutEffect(() => {
+    if (!isFullView) return;
+    const { scrollX, scrollY } = window;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setIsFullView(false);
+      // Focus on a hidden control scrolls the page behind the view.
+      if (event.key === "Tab") event.preventDefault();
+    }
+    addEventListener("keydown", onKeyDown);
+    return () => {
+      removeEventListener("keydown", onKeyDown);
+      // Safari on an iPhone moves the page when the user zooms in the view.
+      scrollTo(scrollX, scrollY);
+    };
+  }, [isFullView]);
+
+  async function toggleFullscreen() {
+    if (isFullView) return setIsFullView(false);
+    if (document.fullscreenElement) return document.exitFullscreen();
+    try {
+      await element.current?.requestFullscreen();
+    } catch {
+      // Safari on an iPhone does not have this function, and a browser can
+      // refuse it.
+      setIsFullView(true);
+    }
+  }
+
+  return { isFullView, toggleFullscreen };
 }
 
 /** Draws a small version of the image after each change of the options. */

@@ -89,6 +89,9 @@ afterEach(() => {
   render(null, container);
   container.remove();
   document.querySelector("meta")?.remove();
+  Reflect.deleteProperty(HTMLElement.prototype, "requestFullscreen");
+  Reflect.deleteProperty(document, "fullscreenElement");
+  Reflect.deleteProperty(document, "exitFullscreen");
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   vi.useRealTimers();
@@ -421,6 +424,83 @@ test("the frame of the preview has the ratio of the shown image", async () => {
   await enter('[aria-label="Width"]', "");
   await wait(100);
   assert.equal(ratio(), (1700 / 850).toFixed(3), "The size is not valid");
+});
+
+/** The test DOM has no full screen function, the same as Safari on an iPhone. */
+function addFullscreenFunction(requestFullscreen: () => Promise<void>) {
+  Object.assign(HTMLElement.prototype, { requestFullscreen });
+}
+
+const isFullView = () => container.querySelector(".full-view") !== null;
+
+/** Returns false if the page stops the default action of the key. */
+async function press(key: string) {
+  const event = new KeyboardEvent("keydown", {
+    key,
+    bubbles: true,
+    cancelable: true,
+  });
+  await act(() => void document.body.dispatchEvent(event));
+  return !event.defaultPrevented;
+}
+
+test("the button uses the full screen function of the browser", async () => {
+  const requestFullscreen = vi.fn(async () => {});
+  const exitFullscreen = vi.fn(async () => {});
+  addFullscreenFunction(requestFullscreen);
+  await openPage(JULIA_LINK);
+  await click("Full screen");
+  assert.equal(requestFullscreen.mock.calls.length, 1);
+  assert.ok(requestFullscreen.mock.contexts[0] === find(".stage"));
+  assert.equal(isFullView(), false);
+
+  Object.assign(document, {
+    fullscreenElement: find(".stage"),
+    exitFullscreen,
+  });
+  await click("Full screen");
+  assert.equal(exitFullscreen.mock.calls.length, 1);
+  assert.equal(requestFullscreen.mock.calls.length, 1);
+  assert.equal(isFullView(), false);
+});
+
+test("without this function, the page has its own full view", async () => {
+  await openPage(JULIA_LINK);
+  await click("Full screen");
+  assert.equal(isFullView(), true);
+  await click("Close full screen");
+  assert.equal(isFullView(), false);
+
+  await click("Full screen");
+  assert.equal(await press("Tab"), false, "The focus stays in the view");
+  assert.equal(await press("Enter"), true, "The button gets this key");
+  assert.equal(isFullView(), true);
+  await press("Escape");
+  assert.equal(isFullView(), false);
+  assert.equal(await press("Tab"), true);
+});
+
+test("a refusal of the browser opens the view of the page", async () => {
+  addFullscreenFunction(async () => {
+    throw new TypeError("Permissions check failed");
+  });
+  await openPage(JULIA_LINK);
+  await click("Full screen");
+  assert.equal(isFullView(), true);
+  await click("Close full screen");
+  assert.equal(isFullView(), false);
+});
+
+test("the full view keeps the image and the position of the page", async () => {
+  await openPage(JULIA_LINK);
+  const canvas = find(".stage canvas");
+  scrollTo(0, 120);
+  await click("Full screen");
+  assert.ok(find(".full-view canvas") === canvas);
+  scrollTo(0, 500);
+  await click("Close full screen");
+  assert.equal(scrollY, 120);
+  assert.ok(find(".stage canvas") === canvas);
 });
 
 test("a failed preview shows a message", async () => {
