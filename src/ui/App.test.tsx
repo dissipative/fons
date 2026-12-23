@@ -609,3 +609,123 @@ test("the server renders the PNG in the page of the server", async () => {
   assert.equal(find(".notice").textContent, "Could not save the PNG. busy");
   assert.equal(button("Download PNG").disabled, false);
 });
+
+const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 27_2 like Mac OS X)";
+const OTHER_DEVICES = [
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)",
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+  "Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X)",
+  "Mozilla/5.0 (Linux; Android 16; Pixel 10)",
+];
+
+/** Each error ends one call of the share sheet. The other calls succeed. */
+function openWithShareSheet(userAgent: string, ...errors: string[]) {
+  const share = vi.fn<(data: ShareData) => Promise<void>>(async () => {});
+  for (const name of errors)
+    share.mockRejectedValueOnce(new DOMException("broken", name));
+  vi.stubGlobal("navigator", { userAgent, canShare: () => true, share });
+  return share;
+}
+
+test("on an iPhone, the share sheet gets the PNG file", async () => {
+  const names = catchDownloads();
+  const share = openWithShareSheet(IPHONE);
+  await openPage(JULIA_LINK);
+  await click("Download PNG");
+  const files = share.mock.calls.flatMap(([data]) => data.files ?? []);
+  assert.deepEqual(
+    files.map(({ name, type }) => [name, type]),
+    [["Fons-julia-mono-7-1920x1080.png", "image/png"]],
+  );
+  assert.equal(await files[0]?.text(), "png");
+  // With a link next to the file, an app can send only the link.
+  assert.deepEqual(Object.keys(share.mock.calls[0]?.[0] ?? {}), ["files"]);
+  assert.deepEqual(names, []);
+  assert.equal(find(".notice").textContent, "");
+});
+
+test("after a slow render, a second touch opens the share sheet", async () => {
+  const downloads = catchDownloads();
+  const share = openWithShareSheet(IPHONE, "NotAllowedError");
+  await openPage(JULIA_LINK);
+  await click("Download PNG");
+  const message = "The PNG is ready. Touch Share PNG.";
+  assert.equal(find(".notice").textContent, message);
+  await click("Share PNG");
+  assert.equal(share.mock.calls.length, 2);
+  assert.equal(vi.mocked(renderPng).mock.calls.length, 1);
+
+  await enter("#seed", "8");
+  await click("Download PNG");
+  assert.equal(vi.mocked(renderPng).mock.calls.length, 2);
+  const names = share.mock.calls.map(([data]) => data.files?.[0]?.name);
+  assert.equal(names.at(-1), "Fons-julia-mono-8-1920x1080.png");
+
+  await enter("#zoom", "150");
+  assert.ok(button("Download PNG"));
+  assert.deepEqual(downloads, []);
+});
+
+test("a change during a slow render does not keep the old PNG", async () => {
+  openWithShareSheet(IPHONE, "NotAllowedError");
+  let endRender: (png: Blob) => void = () => {};
+  vi.mocked(renderPng).mockReturnValueOnce(
+    new Promise((resolve) => (endRender = resolve)),
+  );
+  await openPage(JULIA_LINK);
+  await click("Download PNG");
+  assert.equal(button("Preparing PNG…").disabled, true);
+  await enter("#seed", "8");
+  endRender(new Blob(["png"]));
+  await wait(0);
+  const message = "The settings changed. Touch Download PNG again.";
+  assert.equal(find(".notice").textContent, message);
+  assert.equal(button("Download PNG").disabled, false);
+});
+
+test("a closed share sheet and a second touch show no message", async () => {
+  openWithShareSheet(IPHONE, "AbortError", "InvalidStateError");
+  await openPage(JULIA_LINK);
+  await click("Download PNG");
+  assert.equal(find(".notice").textContent, "");
+  await click("Share PNG");
+  assert.equal(find(".notice").textContent, "");
+});
+
+test("a failure of the share sheet shows a message", async () => {
+  openWithShareSheet(IPHONE, "DataError");
+  await openPage(JULIA_LINK);
+  await click("Download PNG");
+  assert.equal(find(".notice").textContent, "Could not save the PNG. broken");
+});
+
+test.each(OTHER_DEVICES)("the page downloads the PNG on %s", async (agent) => {
+  const names = catchDownloads();
+  const share = openWithShareSheet(agent);
+  await openPage(JULIA_LINK);
+  await click("Download PNG");
+  assert.deepEqual(names, ["Fons-julia-mono-7-1920x1080.png"]);
+  assert.equal(share.mock.calls.length, 0);
+  assert.ok(button("Download PNG"));
+});
+
+test.each([
+  ["has no share sheet", undefined],
+  ["refuses the file", () => false],
+])("an iPhone that %s downloads the PNG", async (_, canShare) => {
+  const names = catchDownloads();
+  vi.stubGlobal("navigator", { userAgent: IPHONE, canShare });
+  await openPage(JULIA_LINK);
+  await click("Download PNG");
+  assert.deepEqual(names, ["Fons-julia-mono-7-1920x1080.png"]);
+});
+
+test("the button explains a bad seed and starts no render", async () => {
+  await openPage(JULIA_LINK);
+  await enter("#seed", "");
+  await act(() => {
+    find("form").dispatchEvent(new Event("submit"));
+  });
+  assert.equal(find(".notice").textContent, "Check the size and the seed");
+  assert.equal(vi.mocked(renderPng).mock.calls.length, 0);
+});

@@ -11,13 +11,15 @@ import { ResetButton } from "./SliderRow.tsx";
 interface SettingsFormProps {
   settings: Settings;
   isExporting: boolean;
+  /** The PNG exists, and the button opens the share sheet. */
+  isReady: boolean;
   onChange: (changes: Partial<Settings>) => void;
   onReset: () => void;
   onSubmit: () => void;
 }
 
 export function SettingsForm(props: SettingsFormProps) {
-  const { settings, isExporting, onChange, onReset, onSubmit } = props;
+  const { settings, onChange, onReset, onSubmit } = props;
 
   function submit(event: SubmitEvent) {
     event.preventDefault();
@@ -43,11 +45,21 @@ export function SettingsForm(props: SettingsFormProps) {
         onChange={onChange}
       />
       <SeedField seed={settings.seed} onChange={(seed) => onChange({ seed })} />
-      <button class="cta" disabled={isExporting}>
-        <Icon name="download" />
-        {isExporting ? "Preparing PNG…" : "Download PNG"}
-      </button>
+      <SaveButton isExporting={props.isExporting} isReady={props.isReady} />
     </form>
+  );
+}
+
+function SaveButton({
+  isExporting,
+  isReady,
+}: Pick<SettingsFormProps, "isExporting" | "isReady">) {
+  const text = isReady ? "Share PNG" : "Download PNG";
+  return (
+    <button class="cta" disabled={isExporting}>
+      <Icon name={isReady ? "share" : "download"} />
+      {isExporting ? "Preparing PNG…" : text}
+    </button>
   );
 }
 

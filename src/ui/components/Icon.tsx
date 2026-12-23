@@ -1,5 +1,6 @@
 const paths = {
   download: "M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4",
+  share: "M12 15V3m-4 4 4-4 4 4M8 10H5v11h14V10h-3",
   reset: "M4 4v6h6M4 10a8 8 0 1 1 1 7",
   shuffle:
     "M3 6h3c5 0 7 12 12 12h3m-3-3 3 3-3 3M3 18h3q2 0 4-3m4-6q2-3 4-3h3m-3-3 3 3-3 3",

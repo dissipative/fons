@@ -89,6 +89,7 @@ Fons Studio is for personal use on your own machine. It has no authentication an
 - `zoom` makes the image larger around its center, and it also makes the lines thicker. `weight` changes only the lines. It has no effect on `vogel`, `clifford`, `julia`, `resonance` and `gray`, because they do not consist of lines.
 - A change of resolution keeps the composition. The density of small details can change.
 - A portrait image turns the composition by 90 degrees.
+- On an iPhone, a page with HTTPS opens the share sheet of iOS in place of a download. There, you can save the PNG in Photos or in Files.
 - Lines can look slightly different between browsers and the server.
 - `gray` calculates the Gray–Scott reaction on a 640 × 360 grid and interpolates it.
 
